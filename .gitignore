@@ -1,0 +1,14 @@
+refresh.log
+.Rhistory
+.DS_Store
+.Rproj.user
+*.tmp
+# Account names of the project's members: never upload them. The app downloads the list itself.
+data/members.rds
+
+# Generated data: keep all raw observation, water-quality and other cached
+# inputs out of the public Git history. Use reviewed data in local deployments.
+/data/*
+!/data/README.md
+.env
+.env.*
