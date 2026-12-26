@@ -1,0 +1,12 @@
+# Only these go into the image
+*
+!install.r
+!app.R
+!R
+!scripts
+!data
+!www
+# Account names of the project's members: never in an image. The app downloads the list itself.
+data/members.rds
+**/.DS_Store
+**/*.tmp

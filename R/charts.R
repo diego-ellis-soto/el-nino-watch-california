@@ -1,0 +1,226 @@
+# charts.R - plotly charts. Colours: validated default palette (see README).
+
+FONT <- "Source Sans Pro, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+INK <- "#17212b"; INK2 <- "#4e5a66"; GRID <- "#e6e9ed"
+NOW_COL <- "#d9480f"; BAND <- "#dcdcdc"
+REGION_COL <- c(north = "#257de0", central = "#f47230", south = "#00b894")
+SSTA_RAMP <- c("#0f4a96", "#257de0", "#9dc8f7", "#efefef", "#f4b3a8", "#dc3c3d", "#8a1517")
+
+axis <- function(title = "", ...) modifyList(list(title = list(text = title, font = list(size = 14, color = INK2)),
+  tickfont = list(size = 14, color = INK2), gridcolor = GRID, zeroline = FALSE, linecolor = GRID, fixedrange = TRUE, tickangle = 0), list(...))
+
+finish <- function(p, lang, ..., margin = list(l = 50, r = 20, t = 10, b = 40)) {
+  p |> layout(..., margin = margin, font = list(family = FONT, color = INK),
+              paper_bgcolor = "rgba(0,0,0,0)", plot_bgcolor = "rgba(0,0,0,0)", hoverlabel = list(bgcolor = "#fff", bordercolor = "#bbb", font = list(color = INK, size = 14)),
+              legend = list(orientation = "h", x = 0, y = 1.02, yanchor = "bottom", font = list(size = 14))) |>
+    config(displayModeBar = FALSE, responsive = TRUE)
+}
+
+# Month labels, spaced so that they fit the width of the chart in pixels
+date_ticks <- function(from, to, lang, width = 900) {
+  months <- as.numeric(as.Date(to) - as.Date(from)) / 30.4; room <- min(9, max(2, floor((width - 110) / 42)))
+  by <- c(1, 2, 3, 4, 6, 12, 24, 60); by <- by[match(TRUE, months / by <= room, nomatch = length(by))]
+  v <- seq(as.Date(format(as.Date(from), "%Y-%m-01")), as.Date(to), by = paste(by, "months")); v <- v[v >= from]
+  m <- as.POSIXlt(v)$mon + 1
+  list(tickmode = "array", tickvals = v, ticktext = paste0(if (lang == "es") MONTHS_ES[m] else month.abb[m],
+    ifelse(m == 1 | v == v[1], paste0("<br>", format(v, "%Y")), "")))
+}
+
+# Charts with one named row for each species or pier. On a phone the names go above the rows,
+# so the data keep the full width. The height follows the number of rows.
+NARROW <- 600
+name_rows <- function(p, y, width, ...) {
+  narrow <- width < NARROW; n <- length(y); size <- min(14, (width - 14) / (.48 * max(nchar(y))))      # smaller letters when the longest name would not fit
+  if (narrow) p <- add_annotations(p, x = 0, xref = "paper", xanchor = "left", y = y, text = htmltools::htmlEscape(y), yshift = 16, showarrow = FALSE, font = list(size = size, color = INK2))
+  finish(p, ..., yaxis = axis("", automargin = TRUE, ticksuffix = "  ", categoryorder = "array", categoryarray = y, showgrid = narrow,
+                              showticklabels = !narrow, range = c(-0.6, n - if (narrow) 0.2 else 0.4)),
+         margin = list(l = 10, r = if (narrow) 25 else 40, t = 10, b = 45)) |>
+    config(responsive = FALSE)           # the server draws it again when the width changes
+}
+
+# How far an axis must reach so that the labels beside the dots are not cut off. `text`: the labels, `left`: which
+# ones stand to the left of their dot, `r`: the range without labels, `names`: the row names, `width`: of the chart in pixels
+data_width <- function(names, width) width - if (width < NARROW) 35 else 60 + 7 * max(nchar(names))      # pixels left for the data
+label_room <- function(x, text, r, names, width, left = FALSE) {
+  plot <- data_width(names, width)
+  left <- rep_len(left, length(x)); px <- 7.5 * nchar(text) + 14; before <- max(0, px[left]); after <- max(0, px[!left]); px <- px * min(1, .8 * plot / max(1, before + after))
+  per <- diff(r) / plot                                                           # axis units for each pixel
+  for (i in 1:60) { to <- c(min(r[1], x - ifelse(left, px, 0) * per), max(r[2], x + ifelse(left, 0, px) * per)); per <- diff(to) / plot }
+  to
+}
+
+chart_rate <- function(d, L, lang, width = 900) {
+  d$lab <- fmt_date(d$date, lang, TRUE); f1 <- function(x) formatC(x, format = "f", digits = 1)
+  last <- tail(d[!is.na(d$now), ], 1)
+  plot_ly(d, x = ~date) |>
+    add_ribbons(ymin = ~lo, ymax = ~hi, name = L("band"), fillcolor = BAND, line = list(width = 0), hoverinfo = "skip") |>
+    add_lines(y = ~mid, name = L("band_mid"), line = list(color = "#7a7a7a", width = 2), text = ~f1(mid), hovertemplate = paste0("%{text} ", "<extra>", L("band_mid"), "</extra>")) |>
+    add_lines(y = ~now, name = L("this_season"), line = list(color = NOW_COL, width = 3), text = ~f1(now), hovertemplate = paste0("<b>%{text}</b> <extra>", L("this_season"), "</extra>")) |>
+    add_markers(data = last, x = ~date, y = ~now, showlegend = FALSE, hoverinfo = "skip", marker = list(size = 9, color = NOW_COL, line = list(color = "#fff", width = 2))) |>
+    add_annotations(data = last, x = ~date, y = ~now, text = f1(last$now), showarrow = FALSE, xanchor = "left", xshift = 8, font = list(size = 15, color = INK)) |>
+    finish(lang, hovermode = "x unified", margin = list(l = 50, r = 45, t = 10, b = 45),
+           xaxis = do.call(axis, c(list("", showgrid = FALSE, hoverformat = "%Y-%m-%d"), date_ticks(min(d$date), max(d$date), lang, width))),
+           yaxis = axis("", rangemode = "tozero"))
+}
+
+# Expected (hollow grey) to reported (filled) for each species
+chart_species <- function(s, L, width = 900) {
+  s <- s[rev(seq_len(nrow(s))), ]; s$y <- factor(s$label, levels = unique(s$label)); f1 <- function(x) formatC(x, format = "f", digits = 1)
+  tip <- paste0("<b>", htmltools::htmlEscape(s$label), "</b><br>", L("reported"), ": ", s$reports, "<br>", L("expected"), ": ", f1(s$expected), "<br>", L("c_observers"), ": ", s$observers, "<br>", L("c_dead"), ": ", s$dead)
+  s$tag <- ifelse(!s$flag, "", ifelse(s$dead > s$reports, paste0(s$reports, " (", s$dead, ")"), s$reports)); s$end <- pmax(s$reports, s$expected)
+  plot_ly(s, y = ~y, height = if (width < NARROW) 115 + 42 * nrow(s) else 80 + 30 * nrow(s)) |>
+    add_segments(x = ~expected, xend = ~reports, yend = ~y, line = list(color = "#c4c4c4", width = 2), showlegend = FALSE, hoverinfo = "skip") |>
+    add_markers(x = ~expected, name = L("expected"), cliponaxis = FALSE, marker = list(size = 10, color = "#fff", line = list(color = "#6b6b6b", width = 2)), text = tip, hoverinfo = "text") |>
+    add_markers(x = ~reports, name = L("reported"), cliponaxis = FALSE, marker = list(size = 12, color = NOW_COL, line = list(color = "#fff", width = 2)), text = tip, hoverinfo = "text") |>
+    add_annotations(data = s[s$flag, ], x = ~end, y = ~y, text = ~tag, showarrow = FALSE, xanchor = "left", xshift = 10, font = list(size = 14, color = INK)) |>
+    name_rows(levels(s$y), width, "en", xaxis = axis("", range = label_room(s$end, s$tag, c(0, 1.04 * max(s$end)), levels(s$y), width)))
+}
+
+# Times normal, on a scale that doubles at each step: 0 is normal, 1 is twice, -1 is half
+LESS_COL <- "#1b64be"
+times_axis <- function(x, L, room = .5, to = r + c(-room, room), plot = 500) {      # `plot`: length of the axis in pixels. Each label needs about 38.
+  r <- range(c(-1, 1, x)); v <- seq(ceiling(to[1] + .2), floor(to[2] - .2)); v <- v[v %% ceiling(38 * diff(to) / plot) == 0]
+  axis("", tickmode = "array", tickvals = v, ticktext = ifelse(v == 0, L("at_normal"), ifelse(v < 0, paste0("1/", 2^-v), paste0(2^v, "\u00d7"))), range = to)
+}
+normal_line <- list(list(type = "line", xref = "x", yref = "paper", x0 = 0, x1 = 0, y0 = 0, y1 = 1, layer = "below", line = list(color = "#8a8a8a", width = 1.5)))
+
+# Species seen more often than normal (to the right) and less often (to the left)
+chart_changes <- function(d, L, width = 900) {
+  d <- d[rev(seq_len(nrow(d))), ]; d$y <- factor(d$label, levels = d$label); d$x <- log2(d$times); f1 <- function(x) formatC(x, format = "f", digits = 1)
+  d$tip <- paste0("<b>", htmltools::htmlEscape(d$label), "</b><br>", L("ch_people"), ": ", d$people, "<br>", L("expected"), ": ", f1(d$expected), "<br>", L("c_ratio"), ": ", d$tag)
+  if (width < NARROW) d$tag <- d$short
+  to <- label_room(d$x, d$tag, range(c(-1, 1, d$x)) + c(-.3, .3), levels(d$y), width, left = d$change == "less"); d$tag <- htmltools::htmlEscape(d$tag)
+  p <- plot_ly(d, y = ~y, height = if (width < NARROW) 115 + 42 * nrow(d) else 80 + 28 * nrow(d)) |>
+    add_segments(x = 0, xend = ~x, yend = ~y, line = list(color = "#c4c4c4", width = 2), showlegend = FALSE, hoverinfo = "skip")
+  for (k in c("less", "more")) if (any(d$change == k)) p <- p |>
+    add_markers(data = d[d$change == k, ], x = ~x, name = L(paste0("ch_", k)), cliponaxis = FALSE, text = ~tip, hoverinfo = "text",
+                marker = list(size = 12, color = if (k == "more") NOW_COL else LESS_COL, line = list(color = "#fff", width = 2))) |>
+    add_annotations(data = d[d$change == k, ], x = ~x, y = ~y, text = ~tag, showarrow = FALSE, xanchor = if (k == "more") "left" else "right", xshift = if (k == "more") 10 else -10, font = list(size = 14, color = INK))
+  name_rows(p, levels(d$y), width, "en", xaxis = times_axis(d$x, L, to = to, plot = data_width(levels(d$y), width)), shapes = normal_line)
+}
+
+# Kinds of marine life, such as loons or kelps: this season (dot), a year earlier (ring) and the range of the four earlier
+# years (grey bar). Only kinds that stand out get a colour and a number.
+LIFE_COL <- c(more = NOW_COL, less = LESS_COL, same = "#8a8a8a")
+# `key` starts the names of the three results in R/i18n.R, `seen` is what was counted, and d$note adds lines to the box shown on hover.
+chart_life <- function(d, L, width = 900, key = "ch_", seen = "bs_seen") {
+  if (is.null(d$note)) d$note <- rep("", nrow(d))
+  d <- d[rev(seq_len(nrow(d))), ]; d$y <- factor(d$label, levels = d$label); f0 <- function(x) formatC(x, format = "f", digits = 0, big.mark = ",")
+  z <- function(r) pmax(log2(r), -6); past <- function(v) ifelse(d$expected > 0, z(pmax(v, .25) / d$expected), NA); d$x <- z(d$times); d$x0 <- past(d$low); d$x1 <- past(d$top); d$ago <- past(d$y1)
+  d$tip <- paste0("<b>", d$label, "</b><br>", L(seen), ": ", f0(d$people), "<br>", L("expected"), ": ", f0(d$expected), " (", f0(d$low), "\u2013", f0(d$top), ")<br>", L("year_ago"), ": ", f0(d$y1), "<br>", L("c_ratio"), ": ", d$tag, d$note)
+  d$tag <- ifelse(d$change == "same", "", if (width < NARROW) d$short else d$tag); left <- d$change == "less"; every <- range(-1, 1, d$x, d$x0, d$x1, na.rm = TRUE)
+  p <- plot_ly(d, y = ~y, height = if (width < NARROW) 130 + 42 * nrow(d) else 85 + 27 * nrow(d)); old <- d[d$expected > 0, ]      # in a small place, a kind can be new
+  if (nrow(old)) p <- p |>
+    add_segments(data = old, x = ~x0, xend = ~x1, yend = ~y, name = L("band"), line = list(color = BAND, width = 11), hoverinfo = "skip") |>
+    add_markers(data = old, x = ~ago, name = L("year_ago"), text = ~tip, hoverinfo = "text", marker = list(size = 9, color = "#fff", line = list(color = INK2, width = 1.5)))
+  for (k in c("more", "less", "same")) if (any(d$change == k)) p <- p |>
+    add_markers(data = d[d$change == k, ], x = ~x, name = L(paste0(key, k)), cliponaxis = FALSE, text = ~tip, hoverinfo = "text", marker = list(size = 14, color = LIFE_COL[[k]], line = list(color = "#fff", width = 2))) |>
+    add_annotations(data = d[d$change == k, ], x = ~x, y = ~y, text = ~htmltools::htmlEscape(tag), showarrow = FALSE, xanchor = if (k == "less") "right" else "left", xshift = if (k == "less") -10 else 10, font = list(size = 14, color = INK))
+  name_rows(p, levels(d$y), width, "en", xaxis = times_axis(every, L, to = label_room(d$x, d$tag, every + c(-.3, .3), levels(d$y), width, left), plot = data_width(levels(d$y), width)), shapes = normal_line)
+}
+
+# One group of species at each site, north to south: this season (dot) and the range of the earlier years (grey bar).
+# `also` is the other group, so that both charts get the same scale.
+chart_sites <- function(d, L, col, width = 500, yard = d[0, ], also = d[0, ]) {      # `yard`: species of the whole coast; `also`: the chart next to it, for one scale
+  d <- d[rev(seq_len(nrow(d))), ]; d$y <- factor(d$label, levels = d$label); f1 <- function(x) formatC(x, format = "f", digits = 0, big.mark = ",")
+  z <- function(v, e = d) log2(pmax(v, .25) / e$expected); d$x <- z(d$now); d$x0 <- z(d$lo); d$x1 <- z(d$hi); yard$x <- z(yard$now, yard); all_x <- c(d$x, d$x0, d$x1, yard$x, unlist(lapply(also[c("now", "lo", "hi")], z, e = also)))
+  t <- yard[match(d$site, yard$site), ]; d$right <- pmax(d$x, d$x1, t$x, na.rm = TRUE); t$y <- d$y; t <- t[!is.na(t$x), ]; d$tag <- times_text(d$now / d$expected)
+  tip <- paste0("<b>", htmltools::htmlEscape(d$label), "</b><br>", L("bs_seen"), ": ", f1(d$now), "<br>", L("expected"), ": ", f1(d$expected), " (", f1(d$lo), "\u2013", f1(d$hi), ")")
+  p <- plot_ly(d, y = ~y, height = if (width < NARROW) 95 + 42 * nrow(d) else 80 + 34 * nrow(d)) |>
+    add_segments(x = ~x0, xend = ~x1, yend = ~y, name = L("band"), line = list(color = BAND, width = 12), hoverinfo = "skip")
+  if (nrow(t)) p <- p |>      # some groups have no species of the whole coast
+    add_markers(data = t, x = ~x, y = ~y, name = L("cf_both"), text = paste0(L("cf_both"), ": ", times_text(t$now / t$expected)), hoverinfo = "text", marker = list(symbol = "line-ns", size = 14, line = list(color = INK, width = 3)))
+  p |>
+    add_markers(data = d, x = ~x, name = L("this_season"), cliponaxis = FALSE, text = tip, hoverinfo = "text", marker = list(size = 12, color = col, line = list(color = "#fff", width = 2))) |>
+    add_annotations(x = ~right, y = ~y, text = ~tag, showarrow = FALSE, xanchor = "left", xshift = 10, font = list(size = 14, color = INK)) |>
+    name_rows(levels(d$y), width, "en", xaxis = times_axis(all_x, L, plot = data_width(levels(d$y), width)), shapes = normal_line)
+}
+times_text <- function(r) { if (!length(r)) return(character()); f <- function(d) formatC(r, format = "f", digits = d, big.mark = ","); paste0(ifelse(r >= 9.95, f(0), ifelse(r >= .095, f(1), f(2))), "\u00d7") }
+
+# The same group month by month: this season (dots), the earlier years (grey bars) and species of the whole coast (black ticks).
+# Each dot sits in the middle of its month, so the dotted line at the start of the project falls between two dots.
+chart_months <- function(d, L, lang, col, width = 500, yard = d[0, ], also = d[0, ], start = CFG$project_start) {
+  z <- function(v, k = d) log2(pmax(k[[v]], .25) / k$expected); f0 <- function(x) formatC(x, format = "f", digits = 0, big.mark = ","); at <- d$month + 14; n <- nrow(d)
+  bar <- max(5, min(14, (width - 110) / as.numeric(max(d$month) - min(d$month) + 31) * 15))      # half a month wide, once there are many months
+  name <- function(m) { i <- as.POSIXlt(m)$mon + 1; paste(if (lang == "es") MONTHS_ES[i] else month.abb[i], format(m, "%Y")) }
+  tip <- paste0("<b>", name(d$month), "</b>: ", times_text(d$now / d$expected), "<br>", L("bs_seen"), ": ", f0(d$now), "<br>", L("expected"), ": ", f0(d$expected), " (", f0(d$lo), "\u2013", f0(d$hi), ")")
+  every <- c(unlist(lapply(c("now", "lo", "hi"), function(v) c(z(v), z(v, also)))), z("now", yard)); ticks <- date_ticks(min(d$month), max(d$month), lang, width); ticks$tickvals <- ticks$tickvals + 14
+  lines <- list(list(type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = 0, y1 = 0, layer = "below", line = list(color = "#8a8a8a", width = 1.5)),
+                if (min(d$month) < start) list(type = "line", yref = "paper", x0 = start, x1 = start, y0 = 0, y1 = 1, layer = "below", line = list(color = INK2, width = 1.5, dash = "dot")))
+  p <- plot_ly(height = 300) |>
+    add_segments(x = at, xend = at, y = z("lo"), yend = z("hi"), name = L("band"), line = list(color = BAND, width = bar), hoverinfo = "skip")
+  if (nrow(yard)) p <- p |>
+    add_markers(x = yard$month + 14, y = z("now", yard), name = L("cf_both"), text = paste0(L("cf_both"), ": ", times_text(yard$now / yard$expected)), hoverinfo = "text", marker = list(symbol = "line-ew", size = bar - 1, line = list(color = INK, width = 3)))
+  p |>
+    add_trace(type = "scatter", mode = "lines+markers", x = at, y = z("now"), name = L("this_season"), cliponaxis = FALSE, text = tip, hoverinfo = "text", line = list(color = col, width = 2), marker = list(size = max(7, bar - 2), color = col, line = list(color = "#fff", width = if (bar < 12) 1 else 2))) |>
+    add_annotations(x = at[n], y = z("now")[n], text = times_text(d$now[n] / d$expected[n]), showarrow = FALSE, xanchor = "left", xshift = 10, font = list(size = 14, color = INK)) |>
+    finish(lang, margin = list(l = 60, r = 45, t = 10, b = 45), shapes = Filter(Negate(is.null), lines), yaxis = times_axis(every, L),
+           xaxis = do.call(axis, c(list("", showgrid = FALSE, range = c(min(d$month) - 2, max(d$month) + 32)), ticks)))
+}
+
+# Months counted from January of each event's first year
+EVENTS <- c("1997–98" = 1997, "2015–16" = 2015, "2023–24" = 2023, "2026–27" = 2026)
+event_table <- function(monthly, region) {
+  m <- monthly[monthly$region == region, ]
+  do.call(rbind, lapply(names(EVENTS), function(e) {
+    k <- (as.integer(format(m$date, "%Y")) - EVENTS[[e]]) * 12 + as.integer(format(m$date, "%m"))
+    i <- k >= 1 & k <= 18; data.frame(event = e, k = k[i], value = m$value[i])
+  }))
+}
+month_label <- function(k, lang) paste0((if (lang == "es") MONTHS_ES else month.abb)[(k - 1) %% 12 + 1], ifelse(k > 12, " +1", ""))
+
+chart_events <- function(e, L, lang, width = 900) {
+  cols <- c("1997–98" = "#767676", "2015–16" = "#404040", "2023–24" = "#8a8a8a", "2026–27" = NOW_COL)
+  dash <- c("1997–98" = "dash", "2015–16" = "solid", "2023–24" = "dot", "2026–27" = "solid")
+  p <- plot_ly()
+  for (n in names(EVENTS)) { d <- e[e$event == n, ]; d <- d[order(d$k), ]
+    p <- add_lines(p, data = d, x = ~k, y = ~value, name = n, line = list(color = cols[[n]], width = if (n == "2026–27") 3.5 else 2, dash = dash[[n]]),
+                   text = signed(d$value), hovertemplate = "%{text} °C<extra>%{fullData.name}</extra>") }
+  top <- tail(e[e$event == "2026–27", ], 1); k <- seq(1, 18, if (width < NARROW) 4 else if (width < 850) 2 else 1)
+  p |> add_markers(data = top, x = ~k, y = ~value, showlegend = FALSE, hoverinfo = "skip", marker = list(size = 10, color = NOW_COL, line = list(color = "#fff", width = 2))) |>
+    add_annotations(x = top$k, y = top$value, text = paste(signed(top$value), "°C"), showarrow = FALSE, xanchor = "left", xshift = 10, font = list(size = 15, color = INK)) |>
+    finish(lang, hovermode = "x unified", xaxis = axis("", showgrid = FALSE, tickmode = "array", tickvals = k, ticktext = month_label(k, lang)),
+           yaxis = axis(L("y_degc"), zeroline = TRUE, zerolinecolor = "#8a8a8a"))
+}
+
+chart_ssta <- function(s, L, lang, width = 900) {
+  p <- plot_ly()
+  for (r in intersect(c(names(REGION_COL), CFG$areas$key), s$region)) { d <- s[s$region == r, ]; d <- d[order(d$date), ]
+    col <- REGION_COL[[if (r %in% names(REGION_COL)) r else CFG$areas$region[CFG$areas$key == r]]]      # a local area takes its region's colour
+    p <- add_lines(p, data = d, x = ~date, y = ~value, name = L(r), line = list(color = col, width = 2),
+                   text = signed(d$value), hovertemplate = "%{text} °C<extra>%{fullData.name}</extra>") }
+  finish(p, lang, hovermode = "x unified", showlegend = TRUE,
+         xaxis = do.call(axis, c(list("", showgrid = FALSE, hoverformat = "%Y-%m-%d"), date_ticks(min(s$date), max(s$date), lang, width))),
+         yaxis = axis(L("y_degc"), zeroline = TRUE, zerolinecolor = "#8a8a8a"))
+}
+
+chart_nino <- function(n, L, lang, width = 900) {
+  last <- tail(n, 1)
+  plot_ly(n, x = ~date) |>
+    add_lines(y = ~nino34, name = "Niño 3.4", line = list(color = "#257de0", width = 2), text = signed(n$nino34), hovertemplate = "%{text} °C<extra></extra>", showlegend = FALSE) |>
+    add_annotations(x = last$date, y = last$nino34, text = signed(last$nino34), showarrow = FALSE, xanchor = "left", xshift = 6, font = list(size = 15, color = INK)) |>
+    finish(lang, hovermode = "x unified", margin = list(l = 50, r = 45, t = 10, b = 45),
+           shapes = list(list(type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = .5, y1 = .5, layer = "below", line = list(color = INK2, width = 1.5, dash = "6px,4px"))),
+           xaxis = do.call(axis, c(list("", showgrid = FALSE, hoverformat = "%Y-%m-%d"), date_ticks(min(n$date), max(n$date), lang, width))),
+           yaxis = axis(L("y_degc"), zeroline = TRUE, zerolinecolor = "#8a8a8a"))
+}
+
+# One row per pier, north to south; one square per sample, darker with more algae
+chart_piers <- function(k, L, lang, width = 900) {
+  k$y <- factor(k$name, levels = rev(unique(k$name))); n <- nlevels(k$y); narrow <- width < NARROW
+  size <- max(5, min(13, floor((width - if (narrow) 40 else 240) / (as.numeric(diff(range(k$date))) / 7 + 1)) - 1))
+  lev <- c("bl_low", "bl_mid", "bl_high", "bl_none_counted")
+  k$level <- as.character(cut(k$algae, c(-Inf, 1000, WATER$algae, Inf), lev[1:3])); k$level[is.na(k$level)] <- lev[4]
+  v <- function(x, d) ifelse(is.na(x), "\u2013", formatC(x, format = "f", digits = d, big.mark = ","))
+  k$tip <- paste0("<b>", k$name, "</b><br>", fmt_date(k$date, lang, TRUE), "<br>", v(k$algae, 0), L("u_cells"), "<br>", v(k$toxin, 2), L("u_toxin"))
+  cols <- c(bl_low = "#f3e3f5", bl_mid = "#c58fcf", bl_high = "#86198f", bl_none_counted = "#767676")
+  p <- plot_ly(height = if (narrow) 175 + 42 * n else 95 + 32 * n)
+  for (g in lev) { d <- k[k$level %in% g, ]
+    if (nrow(d)) p <- add_markers(p, data = d, x = ~date, y = ~y, name = L(g), text = ~tip, hoverinfo = "text",
+      marker = list(symbol = if (g == lev[4]) "square-x-open" else "square", size = size, color = cols[[g]], line = list(color = "#7a3b82", width = 1))) }
+  d <- k[!is.na(k$toxin) & k$toxin > WATER$toxin, ]
+  if (nrow(d)) p <- add_markers(p, data = d, x = ~date, y = ~y, name = L("bl_toxin"), text = ~tip, hoverinfo = "text",
+    marker = list(symbol = "circle-open", size = size + 8, color = NOW_COL, line = list(color = NOW_COL, width = 3)))
+  name_rows(p, levels(k$y), width, lang, showlegend = TRUE,
+            xaxis = do.call(axis, c(list("", showgrid = TRUE, hoverformat = "%Y-%m-%d"), date_ticks(min(k$date), max(k$date), lang, if (narrow) width + 80 else width - 200))))
+}
