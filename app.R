@@ -183,9 +183,9 @@ ui <- function(req) {
   page <- bslib::page_fluid(
     lang = lang, theme = bslib::bs_theme(version = 5), title = L("title"),
     tags$head(lapply(c("400", "600"), function(w) tags$link(rel = "preload", href = sprintf("fonts/source-sans-%s.woff2", w), as = "font", type = "font/woff2", crossorigin = NA)),
-              tags$link(rel = "stylesheet", href = "style.css"), tags$link(rel = "icon", type = "image/svg+xml", href = "favicon.svg"),
+              tags$link(rel = "stylesheet", href = own_file("style.css")), tags$link(rel = "icon", type = "image/svg+xml", href = "favicon.svg"),
               tags$meta(name = "description", content = L("subtitle")), tags$meta(name = "theme-color", content = "#0b2a45"),
-              tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), tags$script(src = "map.js"), tags$script(src = "nav.js")),
+              tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), tags$script(src = own_file("map.js")), tags$script(src = own_file("nav.js"))),
     tags$a(class = "skip", href = "#main", L("skip")),
     tags$header(class = "top",
       div(class = "bar", tags$p(class = "updated", textOutput("updated", inline = TRUE)),

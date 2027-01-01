@@ -35,3 +35,7 @@ asked_for <- function(qs, cfg = CFG) {
   q <- shiny::parseQueryString(if (is.null(qs)) "" else qs); one <- function(x, ok, none) if (length(x) == 1 && x %in% ok) x else none
   list(place = one(q$place, c("all", cfg$regions$key, cfg$areas$key), "all"), period = one(q$period, PERIODS, "start"), tab = one(q$tab, TABS, "now"))
 }
+
+# Address of a style or script file in www/. It ends in the file's checksum. Without that, browsers that had opened an earlier version of the
+# app went on using the files they had saved, and the new page came out broken.
+own_file <- function(f, dir = "www") paste0(f, "?v=", substr(tools::md5sum(file.path(dir, f)), 1, 8))

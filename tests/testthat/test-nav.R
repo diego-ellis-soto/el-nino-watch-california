@@ -21,3 +21,10 @@ test_that("unknown links and addresses do no harm", {
   expect_equal(asked_for("?place=monterey_bay&period=30&tab=dead"), list(place = "monterey_bay", period = "30", tab = "dead"))
   expect_equal(asked_for("?place=galapagos&period=<script>&tab=x"), list(place = "all", period = "start", tab = "now")); expect_equal(asked_for(NULL)$tab, "now")
 })
+
+test_that("a browser that saved an earlier version fetches the style and script files again once they have changed", {
+  dir <- tempfile("www"); dir.create(dir); on.exit(unlink(dir, recursive = TRUE)); f <- file.path(dir, "map.js"); writeLines("old", f); was <- own_file("map.js", dir)
+  expect_match(was, "^map[.]js[?]v=[0-9a-f]{8}$"); expect_identical(own_file("map.js", dir), was); writeLines("new", f); expect_false(own_file("map.js", dir) == was)
+  code <- readLines(file.path(root, "app.R"), encoding = "UTF-8"); own <- list.files(file.path(root, "www"), "[.](css|js)$"); expect_gte(length(own), 3)
+  for (x in own) { expect_true(any(grepl(sprintf('own_file("%s")', x), code, fixed = TRUE)), label = paste(x, "is asked for by its checksum")); expect_false(any(grepl(sprintf('= "%s"', x), code, fixed = TRUE)), label = paste(x, "is asked for without it")) }
+})
