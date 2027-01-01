@@ -51,6 +51,11 @@ test_that("normal numbers, more observers and bags of shells are not clusters", 
   expect_equal(find_clusters(season(dead_at(14, user = letters[1:7], sci = "A", group = "molluscs")), people, N)$unit, "A")
 })
 
+test_that("the most common species is counted with its subspecies", {
+  d <- season(dead_at(5, user = paste0("a", 1:5)), dead_at(4, sci = "Pelecanus occidentalis", user = paste0("b", 1:4)), dead_at(2, sci = "Pelecanus occidentalis californicus", user = paste0("c", 1:2)), dead_at(1, sci = "Gavia", user = "d"))
+  d$species <- species_name(d$sci, rep(c("species", "subspecies", "genus"), c(9, 2, 1))); z <- find_clusters(d, people, N); expect_equal(nrow(z), 1); expect_equal(c(z$n, z$main_n, z$kinds), c(12, 6, 3)); expect_equal(z$main, "Pelecanus occidentalis")
+})
+
 test_that("town names are taken from place descriptions", {
   expect_equal(town_of(c("Jetty Rd, Moss Landing, CA 95039, USA", "Pacific Grove, CA, US", "San Mateo County, CA, USA", "North Pacific Ocean, CA, US", "CA, US", NA, "Half Moon Bay")), c("Moss Landing", "Pacific Grove", NA, NA, NA, NA, "Half Moon Bay"))
 })

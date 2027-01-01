@@ -1,11 +1,11 @@
 source(file.path(root, "R", "i18n.R")); source(file.path(root, "R", "charts.R"))
 test_that("every text key used in the app exists in both languages", {
-  code <- unlist(lapply(c("app.R", "R/charts.R"), function(f) readLines(file.path(root, f), warn = FALSE)))
+  code <- unlist(lapply(c(file.path(root, "app.R"), list.files(file.path(root, "R"), "R$", full.names = TRUE)), readLines, warn = FALSE, encoding = "UTF-8")); code <- code[!grepl("^ *#", code)]
   used <- unique(gsub('^L[(]"|"$', "", unlist(regmatches(code, gregexpr('L[(]"[a-z0-9_]+"', code)))))
   used <- setdiff(used, c("g_", "s_", "l_", "ch_"))        # prefixes completed at run time
   places <- c("coast", CFG$regions$key, CFG$areas$key)
   built <- c(paste0("g_", c("all", "other", names(GROUPS))), paste0("l_", names(LIFE)), paste0("ch_", c("more", "less", "same")), paste0("dl_", c("more", "less", "same")), paste0("t_", c("rise", "drop", "no_rise", "no_drop")), paste0("s_", c("new_ca", "new_region", "surge", "rare", "north")), places, paste0("h_", places),
-             paste0("key_", c("temp", "bloom")), paste0("lg_", c("spike", "dead", "unusual", "beach", "pier", "mpa")), paste0("b_", c("natgeo", "ocean", "satellite", "light")))
+             paste0("key_", c("temp", "heat", "chl", "bloom")), paste0("cat", 0:5), paste0("p_", PERIODS), paste0("lg_", c("cluster", "spike", "dead", "unusual", "beach", "pier", "mpa")), paste0("b_", c("natgeo", "ocean", "satellite", "light")))
   expect_equal(setdiff(c(used, built), names(TXT)), character())
   expect_true(all(lengths(TXT) == 2)); expect_true(all(nzchar(unlist(TXT))))
   expect_equal(names(TXT)[duplicated(names(TXT))], character())

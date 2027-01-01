@@ -41,6 +41,9 @@ effort_in <- function(effort, w, region = NULL) {
 # The window itself, then the same dates in each earlier year
 windows <- function(w) c(list(w), lapply(EVENT_SHIFTS, function(k) shift_years(w, k)))
 
+# What to call each of them: "2026", or "2026\u201327" for a period that runs into the next year
+year_names <- function(window) vapply(windows(window), function(w) { y <- unique(format(w, "%Y")); if (length(y) == 1) y else paste0(y[1], "\u2013", substr(y[2], 3, 4)) }, "")
+
 # x1 reports out of e1 records now, x0 out of e0 in the baseline
 rate_ratio <- function(x1, e1, x0, e0) {
   if (e1 <= 0 || e0 <= 0 || (x1 + x0) == 0) return(c(ratio = NA, lo = NA, hi = NA))
@@ -73,6 +76,13 @@ find_spikes <- function(reports, effort, window, region = NULL, cfg = CFG) {
   d$flag <- d$reports >= cfg$min_reports & d$observers >= cfg$min_observers & d$beats_all &
     !is.na(d$lo) & d$lo > 1 & (is.na(d$ratio) | d$ratio >= cfg$min_ratio)
   d[order(-d$flag, -d$lo, -d$reports), ]
+}
+
+# One species on the same dates of every year, this season first. `value`: its reports, scaled to this season's number of people
+species_years <- function(reports, effort, window, species, region = NULL) {
+  w <- windows(window); e <- vapply(w, function(x) effort_in(effort, x, region), 0); r <- reports[reports$species %in% species & (if (is.null(region)) TRUE else reports$region %in% region), ]
+  n <- vapply(w, function(x) sum(in_window(r$date, x)), 0L)
+  data.frame(year = year_names(window), n = n, people = vapply(w, function(x) length(unique(r$user[in_window(r$date, x)])), 0L), value = ifelse(e > 0, n * e[1] / e, NA), now = seq_along(w) == 1)
 }
 
 # Reports by animal group: this season, the same dates in earlier years, and the rate

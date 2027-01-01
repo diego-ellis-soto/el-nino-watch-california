@@ -23,14 +23,16 @@ add_base <- function(m, key) {
 # like steps along the shore. So values are first carried five cells towards land; the browser then
 # blends between cells and cuts the picture off at the shoreline. San Francisco Bay stays clear. Where the data end at sea, the
 # colours fade out over the last degree or so.
-sea_picture <- function(values, template, ramp, limits) {
-  r <- template; terra::values(r) <- pmax(pmin(values, limits[2]), limits[1])
+# `sea`: cells known to be sea. A gap there is cloud, not land, and stays a gap.
+sea_picture <- function(values, template, ramp, limits, sea = integer()) {
+  r <- template; terra::values(r) <- pmax(pmin(values, limits[2]), limits[1]); gap <- sea[is.na(values[sea])]
   for (i in 1:5) r <- terra::focal(r, 3, "mean", na.policy = "only", na.rm = TRUE)
+  r[gap] <- NA
   xy <- terra::xyFromCell(r, seq_len(terra::ncell(r))); r[in_sf_bay(xy[, 2], xy[, 1])] <- NA
   r <- terra::project(r, sea_frame(template), method = "bilinear")
   v <- terra::values(r)[, 1]; a <- !is.na(v)
   px <- matrix(0, length(v), 4)
-  px[a, 1:3] <- grDevices::colorRamp(ramp, space = "Lab")((v[a] - limits[1]) / diff(limits)) / 255
+  px[a, 1:3] <- grDevices::colorRamp(ramp, space = "Lab")(pmin(1, pmax(0, (v[a] - limits[1]) / diff(limits)))) / 255      # rounding can put a clipped value just outside
   b <- as.vector(terra::ext(template)); col <- terra::colFromCell(r, which(a)); row <- terra::rowFromCell(r, which(a))
   west <- (col - 1) / terra::ncol(r) * (b[2] - b[1]) / 1.2; ends <- pmin(row - 1, terra::nrow(r) - row) / terra::nrow(r) * (b[4] - b[3]) / 0.35
   px[a, 4] <- pmin(1, west, ends)
@@ -51,16 +53,23 @@ rings <- function(shape) {
 
 # ---- Sea colours, one picture per layer and day, kept until the data change
 SEA_KEYS <- list(temp = list(ramp = SSTA_RAMP, limits = c(-6, 6), ticks = c("\u22126", "\u22123", "0", "+3", "+6")),
+                 heat = list(ramp = c("#eceff1", "#fcd0b4", "#f59a6c", "#de5f26", "#a3370b", "#571a02"), limits = c(0, 180), ticks = c("0", "60", "120", "180+")),
+                 chl  = list(ramp = c("#8c510a", "#d8b365", "#f5f5f5", "#5ab4ac", "#01665e"), limits = 1000 * log10(c(1 / 4, 4)), ticks = c("1/4", "1/2", "at_normal", "2\u00d7", "4\u00d7")),
                  bloom = list(ramp = c("#f7f1fa", "#cbb2dd", "#9467b8", "#5b2a86", "#2f0c4f"), limits = c(0, 100), ticks = c("0", "25", "50", "75", "100%")))
 SEA <- new.env()
+# The satellites also see chlorophyll in lakes. Sea is what lies within about 10 km of a cell that NOAA's temperature maps know as sea.
+by_the_sea <- function(xy, maps) { r <- crop_template(); terra::values(r) <- as.numeric(!is.na(maps[, ncol(maps)])); terra::extract(terra::focal(r, 5, "max", na.rm = TRUE), xy)[, 1] %in% 1 }
 sea_day <- function(kind, day, data) {
-  stamp <- paste(data$sst_time, data$water$built); if (!identical(SEA$stamp, stamp)) { rm(list = ls(SEA), envir = SEA); SEA$stamp <- stamp }
+  stamp <- paste(data$sst_time, data$water$built, data$heat$built, data$chl$built); if (!identical(SEA$stamp, stamp)) { rm(list = ls(SEA), envir = SEA); SEA$stamp <- stamp }
   key <- paste(kind, day)
   if (is.null(SEA[[key]])) {
-    grid <- if (kind == "temp") crop_template() else charm_template(data$water$bloom$box)
-    maps <- if (kind == "temp") data$maps else data$water$bloom$maps
+    grid <- switch(kind, bloom = charm_template(data$water$bloom$box), chl = chl_template(), crop_template()); sea <- integer()
+    v <- switch(kind, temp = data$maps[, format(day)], heat = event_days(data$heat$duration[, format(day)]), bloom = data$water$bloom$maps[, format(day)],
+      chl = { h <- data$chl_history; i <- match(day - 3, data$chl$weeks$from); x <- rep(NA_real_, terra::ncell(grid)); x[h$cells] <- data$chl$maps[, i] - h$mean[, data$chl$weeks$k[i]]
+        if (is.null(SEA$lakes)) SEA$lakes <- h$cells[!by_the_sea(terra::xyFromCell(grid, h$cells), data$maps)]; x[SEA$lakes] <- NA; sea <- setdiff(h$cells, SEA$lakes); x })
+    if (all(is.na(v))) return(list(src = ""))      # a week that no satellite saw
     b <- as.vector(terra::ext(grid))
-    SEA[[key]] <- list(src = sea_picture(maps[, format(day)], grid, SEA_KEYS[[kind]]$ramp, SEA_KEYS[[kind]]$limits),
+    SEA[[key]] <- list(src = sea_picture(v, grid, SEA_KEYS[[kind]]$ramp, SEA_KEYS[[kind]]$limits, sea),
                        west = b[[1]], east = b[[2]], south = b[[3]], north = b[[4]])
   }
   SEA[[key]]
@@ -80,6 +89,11 @@ sample_icon <- function(shape, over, old) {
   key <- paste(over, old); u <- unique(data.frame(key, over, old)); s <- SHAPES[[shape]]
   uri <- vapply(seq_len(nrow(u)), function(i) paste0("data:image/svg+xml,", utils::URLencode(shape_svg(shape, u$over[i], u$old[i]), reserved = TRUE)), "")
   leaflet::icons(iconUrl = uri[match(key, u$key)], iconWidth = s$w, iconHeight = s$h, iconAnchorX = s$w / 2, iconAnchorY = if (shape == "drop") s$h else s$h / 2)
+}
+# A number for each cluster, the same as in the lists. Large enough to tap.
+number_icon <- function(i) {
+  svg <- sprintf("<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28'><circle cx='14' cy='14' r='11.5' fill='#7f1d1d' stroke='#fff' stroke-width='2'/><text x='14' y='18.5' text-anchor='middle' font-family='Arial, sans-serif' font-size='%d' font-weight='700' fill='#fff'>%d</text></svg>", ifelse(i > 99, 10L, 13L), as.integer(i))
+  leaflet::icons(iconUrl = paste0("data:image/svg+xml,", vapply(svg, utils::URLencode, "", reserved = TRUE, USE.NAMES = FALSE)), iconWidth = 28, iconHeight = 28, iconAnchorX = 14, iconAnchorY = 14)
 }
 symbol <- function(k) switch(k, beach = htmltools::HTML(shape_svg("drop", TRUE)), pier = htmltools::HTML(shape_svg("diamond", TRUE)),
                              htmltools::span(class = paste("dot", k)))

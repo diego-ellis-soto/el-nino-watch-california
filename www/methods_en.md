@@ -1,6 +1,6 @@
 ## What this shows
 
-This dashboard puts iNaturalist records from the California coast next to daily ocean temperature and water samples. It points out animals found dead more often than usual, species turning up where they were rarely or never recorded, and marine life that people see more or less often than before. It covers the same regions and marine species as the [El Niño Watch California](https://www.inaturalist.org/projects/el-nino-watch-california-2026-2027) project, from 1 October 2026. Freshwater and land species that the project also accepts, such as carp and crayfish, are left out. Loons, grebes and leatherback turtles are not in the project, but they are counted here.
+This dashboard puts iNaturalist records from the California coast next to ocean data: daily temperature, marine heatwaves, chlorophyll, upwelling and water samples. It points out animals found dead more often than usual, species turning up where they were rarely or never recorded, and marine life that people see more or less often than before. It covers the same regions and marine species as the [El Niño Watch California](https://www.inaturalist.org/projects/el-nino-watch-california-2026-2027) project, from 1 October 2026. Freshwater and land species that the project also accepts, such as carp and crayfish, are left out. Loons, grebes and leatherback turtles are not in the project, but they are counted here.
 
 A flag here is a reason to look, not proof that El Niño is the cause.
 
@@ -46,6 +46,7 @@ A cluster is a stretch of coast with far more dead animals than usual. A circle 
 - **Two warnings.** "Mostly one person" means the cluster would not stand out without its busiest observer. "Maybe the same animals" means that at least half of the records may repeat someone else's. In autumn 2024, 13 people recorded a dead guitarfish near Carpinteria, and the photos we checked show only one or two fish.
 - **More people is not the reason.** About 1.5 times as many people as before recorded marine life inside these circles. On 24 December 2026 we compared the clusters with that number instead of the number for the whole local area. All 29 that could be checked stayed at least 2.5 times above normal.
 - **Records with a blurred location are left out,** because their true place is unknown.
+- **A cluster can cross the border between two areas.** It is listed under the area with most of its animals, and always with all of its records.
 
 ## Possible duplicates
 
@@ -69,7 +70,15 @@ The charts under "Range shifts" and "More and less common" compare how many peop
 
 ## How range shifts are found
 
-Southern species began to arrive in July 2026, so each species seen since 1 July is compared with all iNaturalist records from the same region before that date. It is listed if it had five or fewer, or if at least three people have recorded it more often this season than in all earlier years together. **Known from farther south** means that most of its earlier California records, and at least six, came from regions farther south, or that it had more records in Pacific Mexico than in all of California. **Farthest north on iNaturalist** means no earlier iNaturalist record of that species lies farther north along the west coast of North America. The museum and survey count comes from GBIF, with iNaturalist records left out. Surveys that looked for a species and did not find it are not counted.
+Southern species began to arrive in July 2026, so each species seen since 1 July is compared with all iNaturalist records from the same region before that date. It is listed if it had five or fewer, or if at least three people have recorded it more often this season than in all earlier years together. **Known from farther south** means that the centre of its usual range lies south of the region where it was seen. **Farthest north on iNaturalist** means no earlier iNaturalist record of that species lies farther north along the west coast of North America. The museum and survey count comes from GBIF, with iNaturalist records left out. Surveys that looked for a species and did not find it are not counted.
+
+**The usual range** of a species comes from all its records up to 2025 in OBIS and GBIF, in the eastern Pacific from 10° S to 62° N. Records of 2026 are left out, because El Niño itself moves animals. We count the squares of half a degree where a species was recorded, not the records, so that places with many surveys do not dominate. The centre is the middle latitude of these squares, and the grey bar holds the middle half of them. This follows the first-sightings reports for Monterey Bay and San Diego. For 46 species shown in those reports, half of our centres lie within 0.55° (61 km) of theirs, and 9 in 10 within 2°. A species with fewer than 10 squares has no usual range here. For those, "known from farther south" means that most of its earlier California records, and at least six, came from regions farther south, or that it had more records in Pacific Mexico than in all of California. The reports call a species southern only when three quarters of its range lies south of the marine ecoregion. We use the centre instead. Otherwise fishes of the Gulf of California, which reaches 31° N, would not count as southern in San Diego.
+
+**Farther north than known** lists a species when at least one of two checks holds. Either no earlier iNaturalist record lies farther north, or it was seen at least 100 km beyond its IUCN range map. The first check works for every species. The second is an extra, because the IUCN Red List has range maps for most fishes, sharks, sea turtles and marine mammals, but for very few slugs, crabs, jellies or seaweeds. Where there is no map, the card says "No IUCN range map for this coast", and nothing else changes.
+
+**The IUCN range map** does not depend on our records. We compare each sighting with the northern edge of the map on the open coast. The maps are drawn roughly and often end at a national border, so only a sighting at least 100 km north of the edge counts as beyond. In the Gulf of California many maps reach 31.8° N, but a fish from there has to swim around the tip of the peninsula to come here. The Gulf is therefore left out of the edge. Birds are left out as well, because their maps include places that they only cross on migration. A sighting beyond the map can be a real shift, a stray animal or a gap in the map. The centre of the IUCN map gives the same answer to "known from farther south" as our usual range in 145 of 153 cases. We keep only the latitude of the edge, because IUCN does not allow its maps to be passed on.
+
+**"1,470 km north"** is the distance from the centre of the range to the northernmost sighting in the chosen place and period, rounded to 10 km. It tells how unusual the place is, not how far one animal swam.
 
 **One place only** means that all confirmed records of the species in that region since 1 July lie within 10 km of each other. Otherwise it says **Several places**. One place can mean one stray animal (a vagrant), a few animals at one spot, or the first of many. The records cannot tell which. The words **possible vagrant** are added only for animals that are new or rare in the region and also known from farther south, or never recorded so far north. A bird or a whale can visit several places, so several places are not proof of several animals. The label changes by itself when others find the species elsewhere. It never removes a record or changes a count. To list the possible vagrants, type "vagrant" in the search box of the table.
 
@@ -105,6 +114,51 @@ Daily 5 km sea surface temperature is from NOAA Coral Reef Watch, read from the 
 
 San Francisco Bay has no temperature here. NOAA's "normal" comes from years when its data did not yet separate the bay from the ocean. Newer data do, so the bay would look 6 to 7 °C too warm every July, El Niño or not. The bay and the sea up to about 15 km off the Golden Gate are left out of all averages, and records from inside the bay show no water temperature.
 
+## Marine heatwaves
+
+A marine heatwave is at least 5 days in a row that are warmer than 9 in 10 such days of 1985–2012, at the same spot and time of year. A break of 1 or 2 days does not end it when at least 5 more warm days follow. One hot day is never a heatwave. This is the definition of [Hobday and others 2016](https://doi.org/10.1016/j.pocean.2015.12.014), as NOAA Coral Reef Watch uses it in its [Marine Heatwave Watch](https://www.coralreefwatch.noaa.gov/product/marine_heatwave/index.php) (version 1.0.1, 5 km cells, every day).
+
+- **Published by NOAA and used as it is:** the category of each cell and day, from 1 (moderate) to 5 (beyond extreme), the normal temperature and the limit for each day of the year, and, since 13 October 2026, the days so far.
+- **Worked out here, not NOAA products:** when an event began and ended, its peak, its degree-days, the days so far before 13 October 2026, and the part of the coast in a heatwave. The peak is the warmest day compared with normal. Degree-days add up the degrees above normal over all days of the event.
+- **Always one cell at a time.** Days from different places are never added up. "Typical length" is the middle value of all cells in a heatwave. The part of the coast counts only cells with data.
+- **NOAA counts from the first warm day.** Its values of 1 to 4 days are warm spells that are not heatwaves yet, so they are left out here.
+- **How well our part agrees.** Our lengths equal NOAA's in all 436,566 cases that can be compared (13 October to 29 December 2026). Categories worked out again from daily temperature match NOAA's in at least 99.98% of 7.8 million cases (2022 to 2025).
+- **Two different normals.** Temperature against normal uses 1985–1990 and 1993, and heatwaves use 1985–2012, so the two can differ a little.
+- **Long-term warming counts too.** The years that define normal stay the same. As the ocean warms, heatwave days become more common, with or without El Niño.
+- **One day is missing.** NOAA's file for 29 February 2024 holds impossible values, so that day has no data here.
+
+## Chlorophyll
+
+Chlorophyll-a is the green pigment of plant plankton, the base of the food web. Satellites estimate it from the colour of the sea. The page shows milligrams per cubic metre (mg/m³) in 4 km cells, as composites of 7 days, from the VIIRS sensors through NOAA CoastWatch.
+
+- **Two satellites.** Suomi NPP gives what is normal (2012–2025) and this season until it stopped, on 2 November 2026. The weeks after that come from NOAA-20, in a product that NOAA calls experimental. In 127 weeks that both saw, NOAA-20 read 3% higher on average. Single weeks can differ by 20%.
+- **Compared as a ratio.** A few green patches hold many times more chlorophyll than the rest and would rule a simple average. So each cell is compared with the same weeks of 2012–2025 on a log scale, where half and double are steps of the same size. "0.6× normal" means 60% of the usual concentration.
+- **Clouds are gaps, never zero.** Now and normal are compared on the same cells. A week stays blank when less than 30% of the water in a place could be seen. No product with filled gaps is used.
+- **Less certain near shore.** Mud and river water can look like chlorophyll. The averages leave out San Francisco Bay and cells within 2 km of shore. The map shows the cells near shore too.
+- **What it does not show.** It does not measure toxins. It does not prove that animals lack food. It is not the rate at which plankton grows.
+
+## Upwelling
+
+Wind along the coast pushes surface water out to sea, and deeper water rises to replace it. Two daily indices ([Jacox and others 2018](https://doi.org/10.1029/2018JC014187)) tell two things apart:
+
+- **CUTI: how much water rises,** in cubic metres each second for every metre of coast (m²/s). Below 0, water sinks.
+- **BEUTI: how much nitrate it brings,** in millimoles each second for every metre of coast (mmol/m/s). When the deep water is warm it holds little nitrate, so a lot of water can rise and still feed little plankton.
+
+What to know about them:
+
+- **Regional estimates.** There is one value for each degree of latitude, from the shore to 75 km out. Each place uses the bands it touches. Monterey Bay uses 37° N, which covers 36.5 to 37.5° N. Neighbouring areas can share a band and then show the same numbers.
+- **Not measured directly.** Both come from ocean models and winds. Nitrate is estimated from the temperature of the rising water, and that link may be weaker in an unusual year.
+- **Normal** is the middle value of the same 30 days of 1988–2025. The grey range holds 8 in 10 of those years.
+- **Two to three weeks behind.** The author updates the files about once a month.
+
+## Environmental context
+
+The details of each cluster and unusual sighting show the sea on that day and in the 7 and 30 days up to it. Nothing later than the record is used. A cluster has this for its first and its latest record.
+
+- **Where.** Temperature and heatwave come from the nearest 5 km cell of coastal water, at most 25 km away. Chlorophyll is the average of the water within 15 km. Upwelling is a regional estimate for the latitude. When iNaturalist hides the exact place, averages of the whole local area are used, and the panel says so.
+- **When.** Chlorophyll uses only composites that had ended by that day. Upwelling data arrive weeks later, so new records may have none yet. Each panel lists the dates, how much was seen, what is normal, and the source.
+- **What it means.** These are conditions at the same time and place, not the cause of a death. Disease, toxins, storms, nets and ships also kill animals.
+
 ## Toxic algae
 
 *Pseudo-nitzschia* algae can make domoic acid, a toxin that sickens and kills sea lions and seabirds.
@@ -136,4 +190,20 @@ Counties test beaches for bacteria that come with sewage and runoff. A test coun
 
 ## Sources
 
-iNaturalist, observers and identifiers (photos keep their own licences). NOAA Coral Reef Watch v3.1. NOAA Climate Prediction Center. GBIF.org. [CalHABMAP](https://calhabmap.org) through the Southern California Coastal Ocean Observing System. [C-HARM](https://coastwatch.pfeg.noaa.gov/erddap/griddap/wvcharmV4_0day.html), NOAA CoastWatch. Beach tests: [California State Water Resources Control Board](https://data.ca.gov/dataset/surface-water-fecal-indicator-bacteria-results) and County of Santa Cruz Environmental Health. Marine protected areas and regions are from the CalCoast apps. Shoreline: U.S. Census Bureau and Natural Earth. Map backgrounds: Esri, National Geographic and their partners. Mortality method: Ellis-Soto and others, *[Global monitoring of wildlife mortality through participatory science in near-real time](https://doi.org/10.1002/fee.70087)*, Frontiers in Ecology and the Environment, 2026.
+| What | Source | Unit and detail | Compared with |
+|---|---|---|---|
+| Animals and seaweeds | iNaturalist | Records and people, each day | Same dates of the four earlier years |
+| Usual ranges | OBIS and GBIF | Latitude, squares of 0.5° | Records up to 2025 |
+| Northern edge of the range map | IUCN Red List 2025 | Latitude, cells of 250 km² | Sightings of this season |
+| Water temperature | NOAA Coral Reef Watch 3.1 | °C, 5 km, each day | 1985–1990 and 1993 |
+| Marine heatwaves: category, days so far | NOAA Coral Reef Watch, Marine Heatwave Watch 1.0.1 | 1 to 5, days, 5 km, each day | 1985–2012, 9 in 10 days |
+| Marine heatwaves: start, end, peak, degree-days | Worked out here from NOAA's daily values | °C and °C × days, one 5 km cell | 1985–2012, average |
+| Chlorophyll-a | NOAA CoastWatch, VIIRS on Suomi NPP and NOAA-20 | mg/m³, 4 km, 7 days | Same weeks of 2012–2025 |
+| Rising water (CUTI) | Jacox and others 2018 | m²/s, 1° of latitude, each day | Same 30 days of 1988–2025 |
+| Nitrate it brings (BEUTI) | Jacox and others 2018 | mmol/m/s, 1° of latitude, each day | Same 30 days of 1988–2025 |
+| Niño 3.4 | NOAA Climate Prediction Center | °C, each week | 1991–2020 |
+| Toxic algae at piers | CalHABMAP and SCCOOS | Cells per litre and ng/mL, about each week | 10,000 cells per litre, 0.5 ng/mL |
+| Bloom model | NOAA CoastWatch, C-HARM 4 | Chance in %, 3 km, each day | Experimental, see above |
+| Beach bacteria | State Water Board, Santa Cruz County | Bacteria per 100 mL | California's single-sample limits |
+
+iNaturalist, observers and identifiers (photos keep their own licences). NOAA Coral Reef Watch v3.1. NOAA Climate Prediction Center. [NOAA CoastWatch](https://coastwatch.noaa.gov/cwn/products/noaa-viirs-chlorophyll-concentration.html). [Coastal upwelling indices](https://mjacox.com/upwelling-indices/) by Michael Jacox and others. Ocean Biodiversity Information System ([OBIS](https://obis.org)). [GBIF.org](https://www.gbif.org). World Register of Marine Species ([WoRMS](https://www.marinespecies.org)). IUCN 2025, [The IUCN Red List of Threatened Species](https://www.iucnredlist.org), version 2025-2, for non-commercial use only, read on 31 December 2026 from the [public copy](https://s3-west.nrp-nautilus.io/public-iucn/iucn-ranges-2025/README.md) of the Boettiger Lab, UC Berkeley. [CalHABMAP](https://calhabmap.org) through the Southern California Coastal Ocean Observing System. [C-HARM](https://coastwatch.pfeg.noaa.gov/erddap/griddap/wvcharmV4_0day.html), NOAA CoastWatch. Beach tests: [California State Water Resources Control Board](https://data.ca.gov/dataset/surface-water-fecal-indicator-bacteria-results) and County of Santa Cruz Environmental Health. Marine protected areas and regions are from the CalCoast apps. Shoreline: U.S. Census Bureau and Natural Earth. Map backgrounds: Esri, National Geographic and their partners. Mortality method: Ellis-Soto and others, *[Global monitoring of wildlife mortality through participatory science in near-real time](https://doi.org/10.1002/fee.70087)*, Frontiers in Ecology and the Environment, 2026.

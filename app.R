@@ -10,7 +10,7 @@ suppressPackageStartupMessages({
 })
 # Spanish text and names like "Niño" need UTF-8, which some servers do not set
 if (!isTRUE(l10n_info()[["UTF-8"]])) for (l in c("C.UTF-8", "en_US.UTF-8")) if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", l)))) break
-for (f in c("config", "inat", "sst", "signals", "clusters", "refresh", "water", "i18n", "charts", "map")) source(file.path("R", paste0(f, ".R")), encoding = "UTF-8")
+for (f in c("config", "inat", "sst", "signals", "clusters", "refresh", "water", "heat", "chlorophyll", "upwelling", "ranges", "context", "i18n", "charts", "map", "nav")) source(file.path("R", paste0(f, ".R")), encoding = "UTF-8")
 
 TZ <- "America/Los_Angeles"   # servers run in UTC; dates here are California dates
 PLACES <- readRDS("data/places.rds"); LAND <- rings(PLACES$land)
@@ -58,7 +58,7 @@ load_all <- function() {
     seen <- seen[!seen$sp %in% not_sea, ]; wide <- kinds[!kinds$named, ]; kinds <- kinds[kinds$named & is_visible_life(kinds$ancestors) & !kinds$taxon_id %in% not_sea, ]
     # Records without a species name count only for kinds of marine life. Some kinds, such as salps, often wait months for a name.
     loose <- seen[seen$sp %in% wide$taxon_id, ]; seen <- seen[!seen$sp %in% wide$taxon_id, ]; wide <- wide[is_visible_life(wide$ancestors), ]; loose <- loose[loose$sp %in% wide$taxon_id, ]
-    wide$life <- life_of_wider(wide$taxon_id, wide$ancestors, kinds); every <- rbind(kinds, wide)[c("taxon_id", "group", "life")]
+    wide$life <- life_of_wider(wide$taxon_id, wide$ancestors, kinds); every <- rbind(kinds, wide)[c("taxon_id", "sci", "common", "group", "life")]
     peers <- setNames(unname(PEERS[kinds$group]), kinds$taxon_id)
     r <- species_range(seen_by_site(seen, c(CFG$event_start, as.Date(lv$built, tz = TZ)), peers = peers)); kinds$range <- r$range[match(kinds$taxon_id, r$taxon_id)]
     new <- kinds$taxon_id[is.na(kinds$range)]      # newcomers: too few people saw them in the earlier years to know their range
@@ -66,16 +66,22 @@ load_all <- function() {
   }
   STATE$seen_todo <- !months_in(c(CFG$event_start, today_ca() + 7), seen_done)
   by_area <- as_reports(by_area); by_area$life <- if (is.null(kinds)) life_of(by_area$ancestors) else ifelse(is.na(species_name(by_area$sci, by_area$rank)), life_of_wider(by_area$taxon_id, by_area$ancestors, kinds), life_of(by_area$ancestors))
-  STATE$built <- c(li$built, ds$built, water$built, if (!is.null(kinds)) lv$built)
+  # The ocean indicators. Each stands alone: when a file is missing, only its own part of the page says so.
+  get <- function(name) { f <- file.path("data", name); if (file.exists(f)) tryCatch(readRDS(f), error = function(e) { message(name, " cannot be read: ", conditionMessage(e)); NULL }) }
+  normal <- get("heat_normal.rds"); heat <- if (!is.null(normal)) get("heat.rds"); chl_history <- get("history_chl.rds"); chl <- if (!is.null(chl_history)) get("chl.rds"); upwell <- get("upwelling.rds")
+  ranges <- get("ranges.rds"); edges <- get("range_edges.rds"); li$unusual$from_south <- known_south(li$unusual, ranges)
+  STATE$built <- list(sst = ds$built, water = water$built, inat = li$built, seen = if (!is.null(kinds)) lv$built, heat = heat$built, chl = chl$built, upwell = upwell$built)
   list(dead = dead, carcass = carcass, seen = seen, seen_done = seen_done, seen_time = lv$built, kinds = kinds, peers = peers, new = new, loose = loose, every = every, reports = as_reports(all_dead), effort = rbind(hi$people, li$people),
        reports_area = by_area, members = if (file.exists(MEMBERS_FILE)) readRDS(MEMBERS_FILE), effort_area = rbind(hi$people_areas, li$people_areas), water = water,
-       unusual = seen_where(li$unusual, li$unusual_obs, li$north), uobs = finish(li$unusual_obs), north = li$north, gbif = li$gbif, es = es,
-       sst = ds$means, sst_time = ds$built, maps = ds$maps, enso = ds$enso, monthly = hs$ssta,
+       unusual = seen_where(li$unusual, li$unusual_obs, li$north), uobs = finish(li$unusual_obs), north = li$north, ranges = ranges, edges = edges, gbif = li$gbif, es = es,
+       sst = ds$means, sst_time = ds$built, maps = ds$maps, enso = ds$enso, monthly = hs$ssta, px = hs$px,
+       heat = heat, normal = normal, chl = chl, chl_history = chl_history, upwell = upwell, status = get("status.rds"),
        inat_time = li$built, ocean_date = max(ds$means$date))
 }
 
 FILES <- c("data/live_inat.rds", "data/daily_sst.rds"); WATER_FILE <- "data/water.rds"
 SEEN_FILES <- c("data/history_seen.rds", "data/live_seen.rds"); MEMBERS_FILE <- "data/members.rds"
+OCEAN_FILES <- file.path("data", c("heat_normal.rds", "heat.rds", "history_chl.rds", "chl.rds", "upwelling.rds", "status.rds"))
 STATE <- new.env()
 
 # Clusters for one period, kept until the records change
@@ -103,15 +109,13 @@ start_refresh_if_stale <- function() {
   if (!is.null(STATE$proc) && !updating()) {      # an update has ended: its log also goes to the app's own log, the only one a server shows
     try(message(paste(c("Data update ended:", readLines("refresh.log", warn = FALSE)), collapse = "\n")), silent = TRUE); STATE$proc <- NULL
   }
-  hours <- function(t) as.numeric(difftime(Sys.time(), t, units = "hours"))
-  age <- if (all(file.exists(FILES))) data_age(c(FILES, WATER_FILE, SEEN_FILES[2]), STATE$built) else Inf
-  rested <- is.null(STATE$tried) || hours(STATE$tried) > 1          # when a source is down, try again in an hour
-  old <- age > CFG$stale_hours                                        # else only go on with the sightings that are still to come
-  no_list <- !is.null(STATE$built) && !file.exists(MEMBERS_FILE)      # never uploaded, so a new server gets it as soon as the data are loaded
-  if (!updating() && rested && (old || no_list || isTRUE(STATE$seen_todo)) && !nzchar(Sys.getenv("NO_REFRESH"))) {
+  rested <- is.null(STATE$tried) || as.numeric(difftime(Sys.time(), STATE$tried, units = "hours")) > 1          # when a source is down, try again in an hour
+  # Only the sources that are due, so that one that is down does not send the others to work every hour
+  due <- due_sources(STATE$built); if (is.null(STATE$built) && all(file.exists(FILES))) due <- setdiff(due, "members")      # the list of members is never uploaded: a new server gets it once the data are loaded
+  if (isTRUE(STATE$seen_todo)) due <- union(due, "seen")      # go on with the sightings that are still to come
+  if (!updating() && rested && length(due) && !nzchar(Sys.getenv("NO_REFRESH"))) {
     STATE$tried <- Sys.time()
-    STATE$proc <- callr::rscript_process$new(callr::rscript_process_options(
-      script = "scripts/refresh.R", cmdargs = if (old) character() else c(if (no_list) "members", if (isTRUE(STATE$seen_todo)) "seen"), stdout = "refresh.log", stderr = "2>&1"))
+    STATE$proc <- callr::rscript_process$new(callr::rscript_process_options(script = "scripts/refresh.R", cmdargs = due, stdout = "refresh.log", stderr = "2>&1"))
   }
 }
 
@@ -119,7 +123,7 @@ start_refresh_if_stale <- function() {
 # keep the data they have until it is finished, so the page redraws once.
 data_stamp <- function() {
   if (is.null(STATE$stamp) || !STATE$had_all || !updating()) {
-    STATE$stamp <- paste(file.mtime(c(FILES, WATER_FILE, SEEN_FILES, MEMBERS_FILE)), collapse = " "); STATE$had_all <- all(file.exists(FILES))
+    STATE$stamp <- paste(file.mtime(c(FILES, WATER_FILE, SEEN_FILES, MEMBERS_FILE, OCEAN_FILES)), collapse = " "); STATE$had_all <- all(file.exists(FILES))
   }
   STATE$stamp
 }
@@ -131,9 +135,9 @@ DATA <- reactivePoll(60 * 1000, NULL, checkFunc = function() { start_refresh_if_
 
 lang_of <- function(qs) if (identical(parseQueryString(qs %||% "")$lang, "es")) "es" else "en"
 
-# `tools`: the controls of a panel, beside its title
-panel <- function(title, ..., sub = NULL, tools = NULL) {
-  tags$section(class = "panel",
+# `tools`: the controls of a panel, beside its title. `id`: for the links that lead to it, see R/nav.R
+panel <- function(title, ..., sub = NULL, tools = NULL, id = NULL) {
+  tags$section(class = "panel", id = id,
     div(class = "panel-top", div(tags$h2(title), if (!is.null(sub)) tags$p(class = "sub", sub)), if (!is.null(tools)) div(class = "tools", tools)), ...)
 }
 # The Methods text with a list of its headings beside it
@@ -148,10 +152,30 @@ place_choices <- function(L) {
   named <- function(k) as.list(setNames(k, vapply(k, L, "")))
   c(setNames(list("all"), L("coast")), setNames(list(named(CFG$regions$key), named(CFG$areas$key)), c(L("regions"), L("areas"))))
 }
+# A link to the evidence elsewhere in the app, see R/nav.R
+go_link <- function(to, text, arg = NULL, class = "linkish") tags$button(type = "button", class = class, `data-go` = to, `data-arg` = arg, text)
 as_table <- function(id, L) tags$details(class = "tbl", tags$summary(L("as_table")), div(class = "scroll", uiOutput(id)))
 
+# The tab Ocean: here first (water, heatwaves, chlorophyll, upwelling), then the tropical Pacific. `chart` and `pick` are the helpers of ui().
+ocean_page <- function(L, chart, pick) tagList(
+  tags$nav(class = "jump", `aria-label` = L("on_page"), Map(function(to, key) go_link(to, L(key)), c("water", "heat", "chl", "upwell", "nino"), c("jp_water", "t_heat", "t_chl", "t_upwell", "jp_nino"))),
+  panel(L("oc_title"), id = "p_water", sub = L("oc_sub"), uiOutput("ssta_text"), chart("ssta", L("oc_title"), 360), as_table("ssta_tbl", L),
+    tags$h3(class = "part", L("en_title")), p(class = "sub", L("en_sub")), chart("events", L("en_title"), 380), as_table("events_tbl", L)),
+  panel(L("ht_title"), id = "p_heat", sub = L("ht_sub"), tools = go_link("layer", L("cl_map"), "heat", "btn btn-default"), uiOutput("heat_text"),
+    tags$h3(class = "part", L("ht_part1")), p(class = "sub", L("ht_part1_sub")), chart("heat_share", L("ht_part1"), 320), as_table("heat_share_tbl", L),
+    div(class = "part-top", tags$h3(class = "part", L("ht_part2")), pick("heat_spot", "ht_spots", character(), character())), p(class = "sub", L("ht_part2_sub")),
+    chart("heat_line", L("ht_part2"), 340), uiOutput("heat_events"),
+    tags$h3(class = "part", L("ht_part3")), p(class = "sub", L("ht_part3_sub")), chart("heat_past", L("ht_part3"), 320), as_table("heat_past_tbl", L)),
+  panel(L("cp_title"), id = "p_chl", sub = L("cp_sub"), tools = go_link("layer", L("cl_map"), "chl", "btn btn-default"), uiOutput("chl_text"), chart("chl", L("cp_title"), 560), as_table("chl_tbl", L), p(class = "sub warn", L("cp_warn"))),
+  panel(L("up_title"), id = "p_upwell", sub = L("up_sub"), uiOutput("upwell_text"),
+    tags$h3(class = "part", L("up_part1")), p(class = "sub", L("up_part1_sub")), chart("cuti", L("up_part1"), 300),
+    tags$h3(class = "part", L("up_part2")), p(class = "sub", L("up_part2_sub")), chart("beuti", L("up_part2"), 300), as_table("upwell_tbl", L)),
+  panel(L("ni_title"), id = "p_nino", sub = L("ni_sub"), uiOutput("nino_text"), chart("nino", L("ni_title"), 340), as_table("nino_tbl", L),
+    tags$h3(class = "part", L("ni_part2")), p(class = "sub", L("ni_part2_sub")), chart("nino_past", L("ni_part2"), 360), as_table("nino_past_tbl", L)))
+
 ui <- function(req) {
-  lang <- lang_of(req$QUERY_STRING); L <- function(k, ...) tr(k, lang, ...)
+  lang <- lang_of(req$QUERY_STRING); L <- function(k, ...) tr(k, lang, ...); ask <- asked_for(req$QUERY_STRING)
+  pick <- function(id, label, keys, texts, selected = NULL) selectInput(id, L(label), setNames(keys, vapply(texts, L, "")), selected, selectize = FALSE)
   chart <- function(id, name, height = "auto") div(role = "figure", `aria-label` = L("chart_alt", name), plotlyOutput(id, height = height))      # named for screen readers
   other <- if (lang == "es") "en" else "es"
   groups <- setNames(c("all", names(GROUPS)), vapply(c("all", names(GROUPS)), function(g) L(paste0("g_", g)), ""))
@@ -161,7 +185,7 @@ ui <- function(req) {
     tags$head(lapply(c("400", "600"), function(w) tags$link(rel = "preload", href = sprintf("fonts/source-sans-%s.woff2", w), as = "font", type = "font/woff2", crossorigin = NA)),
               tags$link(rel = "stylesheet", href = "style.css"), tags$link(rel = "icon", type = "image/svg+xml", href = "favicon.svg"),
               tags$meta(name = "description", content = L("subtitle")), tags$meta(name = "theme-color", content = "#0b2a45"),
-              tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), tags$script(src = "map.js")),
+              tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), tags$script(src = "map.js"), tags$script(src = "nav.js")),
     tags$a(class = "skip", href = "#main", L("skip")),
     tags$header(class = "top",
       div(class = "bar", tags$p(class = "updated", textOutput("updated", inline = TRUE)),
@@ -170,41 +194,48 @@ ui <- function(req) {
         div(class = "intro", tags$h1(L("title")), tags$p(L("subtitle"))),
         uiOutput("stripes", container = tags$figure, class = "stripes", `aria-labelledby` = "stripes_title"),
         div(class = "filters",
-          selectInput("region", L("place"), place_choices(L), selectize = FALSE),
-          selectInput("period", L("period"), setNames(c("event", "start", "60", "30"), c(L("p_event"), L("p_start"), L("p_60"), L("p_30"))),
-                      selected = "start", selectize = FALSE),
+          selectInput("region", L("place"), place_choices(L), ask$place, selectize = FALSE),
+          pick("period", "period", PERIODS, paste0("p_", PERIODS), ask$period),
           tags$p(class = "help", `aria-live` = "polite", textOutput("place_help", inline = TRUE))))),
       tags$main(id = "main", tabindex = "-1",
-        tabsetPanel(id = "tab",
+        tags$button(type = "button", id = "back", class = "back", hidden = NA, HTML('<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M12.5 4L6.5 10l6 6"/></svg>'), L("back")),
+        tabsetPanel(id = "tab", selected = ask$tab,
           tabPanel(L("tab_now"), value = "now",
             uiOutput("tiles"),
             div(class = "two",
               panel(L("map_title"), tools = tagList(
-                  selectInput("sea", L("sea_by"), setNames(c("temp", "bloom", "none"), c(L("sea_temp"), L("sea_bloom"), L("sea_none"))), selectize = FALSE),
+                  pick("sea", "sea_by", c("temp", "heat", "chl", "bloom", "none"), c("sea_temp", "sea_heat", "sea_chl", "sea_bloom", "sea_none")),
                   selectInput("base", L("base"), setNames(names(BASES), vapply(paste0("b_", names(BASES)), L, "")), selectize = FALSE)),
                 uiOutput("sea_note"),
-                div(class = "mapbox", role = "region", `aria-label` = L("map_alt"), leafletOutput("map", height = 640), uiOutput("sea_key")),
+                div(class = "mapbox", id = "map_box", role = "region", `aria-label` = L("map_alt"), leafletOutput("map", height = 640), uiOutput("sea_key")),
                 uiOutput("day_ui"),
                 div(class = "layers", checkboxGroupInput("show", L("layers"), inline = TRUE, selected = c("cluster", "spike", "dead", "unusual", "pier", "mpa"),
                   choiceValues = LAYERS, choiceNames = lapply(LAYERS, function(k) tagList(symbol(k), L(paste0("lg_", k)))))),
                 tags$p(class = "sub small", L("lg_rings")), tags$p(class = "sub small", L("lg_shapes"))),
-              div(panel(L("stands_out"), uiOutput("standout"), actionLink("go_dead", L("see_dead"))),
-                  panel(L("moving_north"), uiOutput("northlist"), uiOutput("north_more"), actionLink("go_range", L("see_range")))))),
+              div(panel(L("stands_out"), uiOutput("standout"), go_link("often", L("see_dead"))),
+                  panel(L("cl_short_title"), uiOutput("cluster_list"), go_link("deaths", L("see_clusters"))),
+                  panel(L("moving_north"), uiOutput("northlist"), uiOutput("north_more"), go_link("shifts", L("see_range")))))),
           tabPanel(L("tab_dead"), value = "dead",
             panel(L("rate_title"), sub = L("rate_sub"), tools = selectInput("group", L("group"), groups, selectize = FALSE),
               chart("rate", L("rate_title"), 340), as_table("rate_tbl", L)),
-            div(class = "pair",
-              panel(L("cl_title"), sub = L("cl_sub"), uiOutput("clusters"), as_table("clusters_tbl", L)),
-              panel(L("nt_title"), sub = L("nt_sub"), uiOutput("notes"))),
-            panel(L("sp_title"), sub = L("sp_sub"), chart("species", L("sp_title")), as_table("species_tbl", L)),
+            panel(L("cl_title"), id = "p_clusters", sub = L("cl_sub"), uiOutput("dead_count"),
+              div(class = "halves", div(class = "mapbox", id = "dead_map_box", role = "region", `aria-label` = L("dead_map_alt"), leafletOutput("dead_map", height = 540)), uiOutput("clusters")),
+              as_table("clusters_tbl", L)),
+            panel(L("sp_title"), id = "p_species", sub = L("sp_sub"), tools = pick("sp_show", "rg_filter", c("all", "often"), c("sp_all", "sp_often")),
+              uiOutput("sp_rule"), chart("species", L("sp_title")), as_table("species_tbl", L)),
+            panel(L("one_title"), id = "p_one", sub = L("one_sub"), tools = selectInput("one_dead", L("c_species"), character(), selectize = FALSE),
+              uiOutput("one_text"), chart("one_years", L("one_title"), 260), as_table("one_tbl", L), uiOutput("one_more")),
             panel(L("dl_title"), sub = L("dl_sub"), uiOutput("dl_text"), chart("alive", L("dl_title")), as_table("alive_tbl", L)),
             panel(L("grp_title"), sub = L("grp_sub"), div(class = "scroll", uiOutput("groups"))),
-            panel(L("rec_title"), tools = downloadButton("dl_dead", L("download")), uiOutput("rec_sub"), DTOutput("records"))),
+            panel(L("nt_title"), sub = L("nt_sub"), uiOutput("notes")),
+            panel(L("rec_title"), id = "p_records", tools = downloadButton("dl_dead", L("download")), uiOutput("only"), uiOutput("rec_sub"), DTOutput("records"))),
           tabPanel(L("tab_range"), value = "range",
-            panel(L("rg_title"), sub = L("rg_sub"), tools = tagList(
-                selectInput("rg_show", L("rg_filter"), setNames(c("south", "all"), c(L("rf_south"), L("rf_all"))), selectize = FALSE),
+            panel(L("rg_title"), id = "p_unusual", sub = L("rg_sub"), tools = tagList(
+                pick("rg_show", "rg_filter", c("south", "north", "new", "all"), c("rf_south", "rf_north", "rf_new", "rf_all")),
+                selectInput("rg_one", L("c_species"), setNames("all", L("rg_every")), selectize = FALSE),
                 checkboxInput("rg_conf", L("rg_conf"), TRUE)),
-              uiOutput("cards"), div(class = "inline", downloadButton("dl_unusual", L("download"))), DTOutput("unusual")),
+              uiOutput("rg_count"), uiOutput("cards"), div(class = "fold", tags$h3(class = "part", id = "p_ranges", L("rr_title")), tags$p(class = "sub", L("rr_sub")), uiOutput("ranges_text"), chart("ranges", L("rr_title")), as_table("ranges_tbl", L)),
+              tags$h3(class = "part", L("rg_table")), div(class = "inline", downloadButton("dl_unusual", L("download"))), DTOutput("unusual")),
             panel(L("bs_title"), sub = L("bs_sub"), tools = selectInput("bs_group", L("group"), life, "sea", selectize = FALSE), uiOutput("bs_text"),
               tags$h3(class = "part", L("bs_part")),
               div(class = "halves", div(tags$h4(L("cf_southern")), chart("sites_south", paste0(L("bs_part"), ": ", L("cf_southern")))), div(tags$h4(L("cf_northern")), chart("sites_north", paste0(L("bs_part"), ": ", L("cf_northern"))))),
@@ -216,17 +247,17 @@ ui <- function(req) {
           tabPanel(L("tab_change"), value = "change",
             div(class = "inline", selectInput("ch_group", L("group"), life, selectize = FALSE)),
             panel(L("lf_title"), sub = L("lf_sub"), uiOutput("lf_text"), chart("life", L("lf_title")), as_table("life_tbl", L)),
+            panel(L("kd_title"), id = "p_kind", sub = L("kd_sub"), tools = selectInput("one_kind", L("c_life"), character(), selectize = FALSE), uiOutput("kind_text"), chart("kind_years", L("kd_title"), 260), as_table("kind_tbl", L),
+              tags$h3(class = "part", L("kd_species")), div(class = "scroll", uiOutput("kind_species")), tags$h3(class = "part", L("kd_records")), uiOutput("kind_note"), DTOutput("kind_records")),
             panel(L("ch_title"), sub = L("ch_sub"), uiOutput("ch_text"), chart("changes", L("ch_title")), as_table("changes_tbl", L))),
-          tabPanel(L("tab_ocean"), value = "ocean",
-            panel(L("en_title"), sub = L("en_sub"), chart("events", L("en_title"), 380), as_table("events_tbl", L)),
-            div(class = "pair",
-              panel(L("oc_title"), sub = L("oc_sub"), chart("ssta", L("oc_title"), 340), as_table("ssta_tbl", L)),
-              panel(L("ni_title"), sub = L("ni_sub"), chart("nino", L("ni_title"), 340), as_table("nino_tbl", L)))),
+          tabPanel(L("tab_ocean"), value = "ocean", ocean_page(L, chart, pick)),
           tabPanel(L("tab_water"), value = "water",
-            panel(L("bl_title"), sub = L("bl_sub"), chart("piers", L("bl_title")), as_table("piers_tbl", L), tags$p(class = "sub", L("bl_model"))),
+            panel(L("bl_title"), id = "p_piers", sub = L("bl_sub"), uiOutput("piers_text"), chart("piers", L("bl_title")), as_table("piers_tbl", L), tags$p(class = "sub", L("bl_model"))),
             panel(L("be_title"), uiOutput("beach_text"), div(class = "scroll", uiOutput("beach_areas")),
               div(class = "inline", downloadButton("dl_beach", L("download"))), DTOutput("beaches"))),
           tabPanel(L("tab_about"), value = "about", methods_page(lang, L)))),
+      tags$aside(id = "detail", class = "offcanvas offcanvas-end", tabindex = "-1", `aria-labelledby` = "detail_title", `data-bs-scroll` = "true", `data-bs-backdrop` = "false",      # opens beside the map or the list
+        tags$button(type = "button", class = "btn-close", `data-bs-dismiss` = "offcanvas", `aria-label` = L("close")), uiOutput("detail_body", class = "offcanvas-body")),
       tags$footer(class = "foot", tags$p(paste0(L("contact"), " ", CFG$contact[["name"]], ", "), tags$a(href = paste0("mailto:", CFG$contact[["email"]]), CFG$contact[["email"]])), tags$p(L("sources"))))
   page
 }
@@ -261,9 +292,11 @@ server <- function(input, output, session) {
   some <- function(d) validate(need(NROW(d) > 0, L("no_data")))         # a small area can have no records
   why  <- function(status) vapply(status, function(s) L(paste0("s_", s)), "", USE.NAMES = FALSE)
   seen_in <- function(d) ifelse(d$one, ifelse(d$stray, L("s_stray"), L("s_one")), L("s_many"))      # see seen_where()
+  # Where there is no IUCN map to compare with, the card says so (`short`: for a table). Empty when there is one, or when the file is missing
+  no_map <- function(m, short = FALSE) vapply(m, function(v) if (v %in% c("none", "bird")) L(paste0("map_", v, if (short) "_short")) else "", "", USE.NAMES = FALSE)
   in_region <- function(d) if (is.null(region())) d else d[(if (local()) d$area else d$region) %in% region(), ]
 
-  spikes <- reactive(find_spikes(reports(), effort(), window(), region()))
+  spikes <- reactive({ s <- find_spikes(reports(), effort(), window(), region()); s[s$group != "other", ] })      # animals only: the charts and lists leave seaweeds out too
   flagged <- reactive({ s <- spikes(); s[s$flag, ] })
   dead <- reactive({ d <- in_region(DATA()$dead); d[in_window(d$date, window()), ] })
   animals <- reactive({ d <- dead(); d[d$group != "other", ] })
@@ -275,7 +308,7 @@ server <- function(input, output, session) {
     z <- clusters_in(window(), DATA()); if (is.null(z)) return(NULL)
     if (!is.null(region())) z <- z[(if (local()) z$area else CFG$areas$region[match(z$area, CFG$areas$key)]) == region(), ]
     if (!nrow(z)) return(NULL)
-    d <- DATA()$dead; k <- match(z$main, d$sci); z$species <- name_of(d$taxon_id[k], d$common[k], d$sci[k])
+    d <- DATA()$dead; k <- match(z$main, d$sci); k <- ifelse(is.na(k), match(z$main, d$species), k); z$species <- name_of(d$taxon_id[k], d$common[k], d$sci[k])
     z$whole <- z$unit %in% WHOLE_GROUPS; z$what <- ifelse(z$whole, grp(z$group), z$species)
     top <- function(x) if (any(!is.na(x))) names(which.max(table(x))) else NA_character_
     z$where <- vapply(seq_len(nrow(z)), function(i) { x <- d[d$id %in% z$ids[[i]], ]; w <- top(x$town); if (is.na(w)) w <- with_county(top(x$place)); if (is.na(w)) reg(z$area[i]) else w }, "")
@@ -300,16 +333,25 @@ server <- function(input, output, session) {
     d$prior_here <- u$prior_here[k]; d$prior_all <- u$prior_all[k]; d$sp_common <- u$common[k]
     d$gbif <- DATA()$gbif$n[match(paste(u$sci[k], d$region), paste(DATA()$gbif$sci, DATA()$gbif$region))]
     n <- DATA()$north; d$is_north <- d$id %in% n$id[!is.na(n$n) & n$n == 0]
+    r <- DATA()$ranges; j <- match(u$sci[k], r$sci); for (v in c("cells", "q25", "q50", "q75")) d[[v]] <- if (is.null(r)) rep(NA_real_, nrow(d)) else r[[v]][j]
+    d$km_north <- km_north(d$lat, d$q50)
+    e <- DATA()$edges; d$map_north <- if (is.null(e)) rep(NA_real_, nrow(d)) else e$north[match(u$species[k], e$sci)]
+    d$map <- if (is.null(e)) rep("", nrow(d)) else ifelse(!is.na(d$map_north), "edge", ifelse(under(d$ancestors, 3), "bird", "none"))      # is there an IUCN map to compare with? 3: birds
+    d$km_map <- km_north(d$lat, d$map_north); d$beyond <- beyond_map(d$km_map)
     d[!is.na(k), ]
   })
+  NEW <- c("new_ca", "new_region")
+  # "north": either sign is enough, and all records of the species count, so that one without an IUCN map is listed and ranked like the others
+  under_show <- function(d, show) { a <- paste(d$species, d$region)
+    switch(show %||% "south", south = d[d$from_south | d$is_north, ], north = d[a %in% a[d$is_north | d$beyond], ], new = d[d$status %in% NEW, ], d) }
+  confirmed <- function(d) d[d$grade == "research", ]
   unusual <- reactive({
-    d <- uobs()
-    if (isTRUE(input$rg_conf)) d <- d[d$grade == "research", ]
-    if (identical(input$rg_show, "south")) d <- d[d$from_south | d$is_north, ]
+    d <- uobs(); if (isTRUE(input$rg_conf)) d <- confirmed(d)
+    d <- under_show(d, input$rg_show); if (!identical(input$rg_one %||% "all", "all")) d <- d[d$parent %in% as.integer(input$rg_one), ]
     if (!nrow(d)) return(NULL)
     rows <- lapply(split(d, paste(d$species, d$region)), function(s) {
       s <- s[order(-s$is_north, is.na(s$photo_license), -as.numeric(s$date)), ]
-      cbind(s[1, ], n = nrow(s), people = length(unique(s$user)), latest = max(s$date), any_north = any(s$is_north))
+      cbind(s[1, ], n = nrow(s), people = length(unique(s$user)), latest = max(s$date), any_north = any(s$is_north), any_beyond = any(s$beyond), top = if (all(is.na(s$lat))) NA else max(s$lat, na.rm = TRUE))
     })
     r <- do.call(rbind, rows)
     r[order(-r$any_north, match(r$status, c("new_ca", "new_region", "surge", "rare")), r$prior_here, -r$n), ]
@@ -332,28 +374,37 @@ server <- function(input, output, session) {
         paste0(mon[i], if (i == 1 || m[i] < 4) paste0(" ", format(at[i], "%Y")))))))
   })
 
+  # Every summary leads to its evidence (R/nav.R). "\u2013" means that there are no data, which is not the same as none
+  tile <- function(go, lab, v, note, arg = NULL) tags$button(type = "button", class = "tile", `data-go` = go, `data-arg` = arg, span(class = "lab", lab), span(class = "val", v), span(class = "note", note))
   output$tiles <- renderUI({
     key <- region() %||% "coast"; s <- DATA()$sst; s <- s[s$region == key, ]; last <- max(s$date)
     val <- function(p) s$value[s$product == p & s$date == last]
-    en <- tail(DATA()$enso, 1); u <- uobs(); u <- u[u$status %in% c("new_ca", "new_region"), ]
-    u <- u[order(u$grade != "research"), ]; u <- u[!duplicated(paste(u$species, u$region)), ]; new <- u[u$grade == "research", ]      # one row per species and region
+    en <- tail(DATA()$enso, 1); u <- uobs(); u <- u[u$status %in% NEW, ]
+    u <- u[order(u$grade != "research"), ]; u <- u[!duplicated(paste(u$species, u$region)), ]; new <- confirmed(u)      # one row per species and region
     sp <- spikes()
-    tile <- function(lab, v, note) div(class = "tile", div(class = "lab", lab), div(class = "val", v), div(class = "note", note))
     div(class = "tiles",
-      tile(L("t_ssta"), paste(signed(val("ssta")), "°C"), L("t_ssta_note", num(val("sst"), 1), fmt_date(last, lang))),
-      tile(L("t_nino"), paste(signed(en$nino34), "°C"), L("t_nino_note", fmt_date(en$date, lang))),
-      tile(L("t_dead"), num(nrow(animals())), L("t_dead_note", num(length(unique(animals()$user))), num(NROW(clusters())))),
-      tile(L("t_spikes"), NROW(flagged()), L("t_spikes_note", num(sum(sp$reports)), num(NROW(sp)))),
-      tile(L("t_new"), nrow(new), paste(if (nrow(new)) L("t_new_where", sum(!new$one), sum(new$one)), L("t_new_wait", nrow(u) - nrow(new)))),
-      change_tiles(tile))
+      div(role = "group", `aria-label` = L("tab_ocean"), tile("water", L("t_ssta"), paste(signed(val("ssta")), "°C"), L("t_ssta_note", num(val("sst"), 1), fmt_date(last, lang))), ocean_tiles(tile),
+        tile("nino", L("t_nino"), paste(signed(en$nino34), "°C"), L("t_nino_note", fmt_date(en$date, lang)))),
+      div(role = "group", `aria-label` = L("tab_dead"),
+        tile("deaths", L("t_dead"), num(nrow(animals())), L("t_dead_note", num(length(unique(animals()$user))), num(NROW(clusters())))),
+        tile("often", L("t_spikes"), NROW(flagged()), L("t_spikes_note", num(sum(sp$reports)), num(NROW(sp)))), toxin_tile(tile)),
+      div(role = "group", `aria-label` = L("t_living"),
+        tile("arrivals", L("t_new"), nrow(new), paste(if (nrow(new)) L("t_new_where", sum(!new$one), sum(new$one)), L("t_new_wait", nrow(u) - nrow(new)))), change_tiles(tile)))
   })
-  # The last two boxes: the kinds of marine life that rose and fell most, from the tab "More and less common"
+  # The kinds of marine life that rose and fell most, from the tab "More and less common"
   change_tiles <- function(tile) {
-    if (is.null(site_counts())) return(lapply(c("t_rise", "t_drop"), function(k) tile(L(k), "\u2013", L("ch_wait"))))
+    if (is.null(site_counts())) return(lapply(c("t_rise", "t_drop"), function(k) tile("kind", L(k), "\u2013", L("ch_wait"))))
     b <- biggest(life_changes(kinds_of("all")))
-    box <- function(x, title, none) if (!nrow(x)) tile(L(title), L("t_none"), L(none)) else
-      tile(L(title), tagList(arrow(title == "t_rise"), x$short), L("t_counts", x$label, num(x$people), num(x$expected, if (x$before > 0 && x$expected < 10) 1 else 0)))      # a large change can rest on few sightings
+    box <- function(x, title, none) if (!nrow(x)) tile("kind", L(title), L("t_none"), L(none)) else
+      tile("kind", L(title), tagList(arrow(title == "t_rise"), x$short), L("t_counts", x$label, num(x$people), num(x$expected, if (x$before > 0 && x$expected < 10) 1 else 0)), x$life)      # a large change can rest on few sightings
     list(box(b$up, "t_rise", "t_no_rise"), box(b$down, "t_drop", "t_no_drop"))
+  }
+  # Toxin measured at piers in the chosen place and period: the highest result, and how many piers went over the level
+  toxin_tile <- function(tile) {
+    if (is.null(pier())) return(tile("toxin", L("t_toxin"), "\u2013", L("no_layer")))
+    k <- pier_now(); k <- k[!is.na(k$toxin), ]; if (!NROW(k)) return(tile("toxin", L("t_toxin"), "\u2013", L("t_toxin_none")))
+    top <- k[order(-k$toxin, -as.numeric(k$date))[1], ]; over <- unique(k$name[k$toxin > WATER$toxin])
+    tile("toxin", L("t_toxin"), L("n_of", length(over), length(unique(k$name))), if (top$toxin == 0) L("t_toxin_zero") else L("t_toxin_note", num(top$toxin, 2), top$name, fmt_date(top$date, lang)))
   }
 
   ratio_txt <- function(r) ifelse(is.na(r), L("spike_none"), L("spike_x", num(r, ifelse(!is.na(r) & r >= 10, 0, 1))))
@@ -362,19 +413,17 @@ server <- function(input, output, session) {
     if (!NROW(f)) return(p(class = "empty", L("no_spikes")))
     tags$ul(class = "facts", lapply(seq_len(nrow(f)), function(i) tags$li(
       span(class = "big", ratio_txt(f$ratio[i])),
-      span(class = "name", name_of(f$taxon_id[i], f$common[i], f$species[i])),
+      go_link("dead", name_of(f$taxon_id[i], f$common[i], f$species[i]), f$taxon_id[i], "linkish name"),
       span(class = "why", L("spike_line", f$reports[i], f$observers[i], if (f$expected[i] < 10) num(f$expected[i], 1) else num(f$expected[i]))))))
   })
   output$northlist <- renderUI({
     d <- uobs(); d <- d[d$is_north & d$grade == "research", ]; d <- head(d[order(d$prior_all == 0, -as.numeric(d$date)), ], 6)
     if (!nrow(d)) return(p(class = "empty", L("no_north")))
     tags$ul(class = "facts", lapply(seq_len(nrow(d)), function(i) tags$li(
-      tags$a(class = "name", href = d$uri[i], target = "_blank", rel = "noopener", name_of(d$parent[i], d$sp_common[i], d$species[i])),
+      go_link("sighting", name_of(d$parent[i], d$sp_common[i], d$species[i]), d$parent[i], "linkish name"),
       span(class = "why", L("north_line", paste0(fmt_date(d$date[i], lang), ", ", d$place[i]), num(d$lat[i], 2))),
       if (d$one[i]) span(class = "why", seen_in(d[i, ])))))
   })
-  observeEvent(input$go_dead, updateTabsetPanel(session, "tab", "dead"))
-  observeEvent(input$go_range, updateTabsetPanel(session, "tab", "range"))
 
   # ---- Map
   sea <- reactive(input$sea %||% "temp")
@@ -382,9 +431,11 @@ server <- function(input, output, session) {
   # new sightings arriving do not reset the slider while someone is playing it.
   sea_days <- reactiveVal()
   observe({
-    d <- as.Date(switch(sea(), temp = colnames(DATA()$maps), bloom = colnames(DATA()$water$bloom$maps)))
-    d <- d[d >= CFG$event_start]
-    sea_days(if (length(d)) list(days = d, start = if (sea() == "temp") max(d) else d[which.min(abs(as.numeric(d - today_ca())))]))
+    # A week of chlorophyll is shown on its middle day. Weeks lost to cloud stay in the list, so that the map shows the gap.
+    d <- as.Date(switch(sea(), temp = colnames(DATA()$maps), heat = colnames(DATA()$heat$duration), chl = format(DATA()$chl$weeks$from + 3), bloom = colnames(DATA()$water$bloom$maps)))
+    d <- d[d >= CFG$event_start - 27]
+    if (sea() %in% c("temp", "bloom")) d <- d[d >= CFG$event_start]
+    sea_days(if (length(d)) list(days = d, start = if (sea() == "bloom") d[which.min(abs(as.numeric(d - today_ca())))] else max(d)))
   }, priority = 10)
   sea_now <- reactive({ s <- req(sea_days()); s$days[which.min(abs(as.numeric(s$days - as.Date(req(input$day)))))] })
   output$day_ui <- renderUI({
@@ -401,7 +452,7 @@ server <- function(input, output, session) {
           tags$option(value = "normal", selected = NA, L("anim_normal")), tags$option(value = "fast", L("anim_fast")))),
         tags$button(type = "button", id = "all_days", L("anim_reset")))))
   })
-  output$sea_note <- renderUI(if (sea() == "bloom") tags$p(class = "sub warn", if (is.null(sea_days())) L("no_layer") else L("bloom_warn")))
+  output$sea_note <- renderUI(if (sea() != "none" && is.null(sea_days())) tags$p(class = "sub warn", L("no_layer")) else if (sea() == "bloom") tags$p(class = "sub warn", L("bloom_warn")))
   # The last real toxin test in the chosen place, up to the day shown, to set against the model
   real_test <- function(day) {
     if (is.null(pier())) return(NULL)
@@ -412,18 +463,20 @@ server <- function(input, output, session) {
   }
   output$sea_key <- renderUI({
     if (is.null(sea_days())) return(NULL)
-    temp <- sea() == "temp"; day <- sea_now(); k <- SEA_KEYS[[sea()]]; full <- fmt_date(day, lang, TRUE)
-    ahead <- if (!temp) DATA()$water$bloom$days$ahead[match(day, DATA()$water$bloom$days$date)]
-    div(class = paste("sea-key", sea()), div(class = "what", L(paste0("key_", sea()))),
+    what <- sea(); day <- sea_now(); k <- SEA_KEYS[[what]]; full <- fmt_date(day, lang, TRUE); place <- region() %||% "coast"
+    when <- switch(what, temp = full, bloom = { ahead <- DATA()$water$bloom$days$ahead[match(day, DATA()$water$bloom$days$date)]; if (ahead == 0) L("bloom_now", full) else L("bloom_ahead", full, fmt_date(day - ahead, lang)) },
+      heat = { s <- DATA()$heat$share; s <- s[s$region == place & s$date == day, ]; tagList(full, if (nrow(s)) div(L("key_heat_share", L(place), num(100 * s$share), num(s$cells), num(s$of)))) },
+      chl = { w <- DATA()$chl$places; w <- w[w$region == place & w$from == day - 3, ]; tagList(paste0(fmt_date(day - 3, lang), " \u2013 ", fmt_date(day + 3, lang, TRUE)), div(L("key_chl_seen", L(place), num(100 * w$seen)))) })
+    div(class = paste("sea-key", what), div(class = "what", L(paste0("key_", what))),
       div(class = "bar", style = sprintf("background:linear-gradient(to right,%s)", paste(grDevices::colorRampPalette(k$ramp, space = "Lab")(25), collapse = ","))),
-      div(class = "ends", lapply(k$ticks, span)),
-      div(class = "when", if (temp) full else if (ahead == 0) L("bloom_now", full) else L("bloom_ahead", full, fmt_date(day - ahead, lang))),
-      if (!temp) real_test(day))
+      div(class = "ends", lapply(k$ticks, function(x) span(if (x == "at_normal") L(x) else x))),
+      if (what == "chl") div(class = "when", L("key_chl_gap")), div(class = "when", when), if (what == "bloom") real_test(day))
   })
+  # Without fading: while the page is busy with charts, a fading map can keep a tile of the last zoom, with huge blurred names, under the new ones
+  new_map <- function(base) leaflet(options = leafletOptions(minZoom = 5, maxZoom = 16, preferCanvas = TRUE, fadeAnimation = FALSE)) |>
+    addMapPane("sea", 250) |> addMapPane("labels", 450) |> addMapPane("points", 460) |> add_base(base)
   output$map <- renderLeaflet({
-    leaflet(options = leafletOptions(minZoom = 5, maxZoom = 16, preferCanvas = TRUE)) |>
-      addMapPane("sea", 250) |> addMapPane("labels", 450) |> addMapPane("points", 460) |>
-      add_base(isolate(input$base)) |>
+    new_map(isolate(input$base)) |>
       addPolygons(data = PLACES$mpa, group = "mpa", color = "#14432a", weight = 1.2, opacity = .9, fillColor = "#14432a", fillOpacity = .06, label = ~name,
                   options = pathOptions(pane = "points")) |>
       addScaleBar("bottomright") |> fitBounds(-124.6, 32.5, -117, 42) |>
@@ -434,54 +487,62 @@ server <- function(input, output, session) {
     req(input$tab == "now")
     session$sendCustomMessage("sea", if (is.null(sea_days())) list(src = "") else sea_day(sea(), sea_now(), DATA()))
   })
-  observe({ m <- leafletProxy("map"); on <- input$show; for (g in LAYERS) if (g %in% on) showGroup(m, g) else hideGroup(m, g) })
-  # Zoom to the chosen place and outline the strip of coast its records come from.
-  # "Show on the map" in the list of clusters comes here too, and zooms to that cluster.
-  zoom_to <- reactiveVal()
-  observeEvent(input$see_cluster, { zoom_to(clusters()[input$see_cluster, ]); updateTabsetPanel(session, "tab", "now") })
-  observe({
-    req(input$tab == "now"); m <- leafletProxy("map") |> clearGroup("place"); z <- isolate(zoom_to())
-    if (!is.null(z)) { zoom_to(NULL); r <- max(3, 1.25 * z$km) / 111; w <- r / cos(z$lat * pi / 180); on.exit(fitBounds(m, z$lon - w, z$lat - r, z$lon + w, z$lat + r)) }
-    if (is.null(region())) return(fitBounds(m, -124.6, 32.5, -117, 42))
-    a <- PLACES$strips[PLACES$strips$key == region(), ]; b <- unname(sf::st_bbox(a)); o <- pathOptions(interactive = FALSE)
-    addPolygons(m, data = a, group = "place", fill = FALSE, color = "#fff", weight = 4.5, opacity = .85, options = o) |>
-      addPolygons(data = a, group = "place", fill = FALSE, color = "#191919", weight = 1.5, opacity = .9, options = o) |>
-      fitBounds(b[1], b[2], b[3], b[4])
-  })
+  # A map can only be drawn on once it is in the page, which takes a moment after its tab is opened. It reports what it shows as soon as it is there.
+  there <- reactiveValues(); on_map <- function(id) { req(there[[id]]); leafletProxy(id) }
+  lapply(c("map", "dead_map"), function(id) observeEvent(input[[paste0(id, "_bounds")]], there[[id]] <- TRUE, once = TRUE))
+  observe({ m <- on_map("map"); on <- input$show; for (g in LAYERS) if (g %in% on) showGroup(m, g) else hideGroup(m, g) })
+  # Outline the strip of coast that the records come from, and zoom to it: once for each choice of place, so that someone who
+  # comes back to a map finds it as they left it. zoom_to$map and zoom_to$dead_map take a point to zoom to, with a radius in km.
+  # `ring` marks that point, because a sighting looks like its neighbours. Clusters have a number. It is drawn last, on top of the dots.
+  zoom_to <- reactiveValues(); fitted <- new.env()
+  fit_map <- function(id, tab) observe({
+    req(input$tab == tab); m <- on_map(id); key <- region() %||% "all"; z <- zoom_to[[id]]
+    if (!identical(fitted[[id]], key)) {
+      fitted[[id]] <- key; clearGroup(clearGroup(m, "place"), "chosen"); b <- c(-124.6, 32.5, -117, 42)
+      if (key != "all") { a <- PLACES$strips[PLACES$strips$key == key, ]; b <- unname(sf::st_bbox(a)); o <- pathOptions(interactive = FALSE)
+        addPolygons(m, data = a, group = "place", fill = FALSE, color = "#fff", weight = 4.5, opacity = .85, options = o) |>
+          addPolygons(data = a, group = "place", fill = FALSE, color = "#191919", weight = 1.5, opacity = .9, options = o) }
+      if (is.null(z)) fitBounds(m, b[1], b[2], b[3], b[4])
+    }
+    if (!is.null(z)) { zoom_to[[id]] <- NULL; r <- max(3, 1.25 * z$km) / 111; w <- r / cos(z$lat * pi / 180); fitBounds(m, z$lon - w, z$lat - r, z$lon + w, z$lat + r); clearGroup(m, "chosen")
+      if (isTRUE(z$ring)) for (k in 1:2) addCircleMarkers(m, z$lon, z$lat, radius = 14, group = "chosen", fill = FALSE, color = c("#fff", "#191919")[k], weight = c(6.5, 3)[k], opacity = 1, options = pathOptions(pane = "points", interactive = FALSE)) }
+  }, priority = -1)
+  fit_map("map", "now"); fit_map("dead_map", "dead")
 
   e <- function(x) htmlEscape(as.character(x))
   POPUP <- popupOptions(autoPanPaddingTopLeft = c(12, 130), maxWidth = 260)     # pop-ups open below the colour legend
-  popup <- function(d, name, head, photo = FALSE) {
-    show <- photo & !is.na(d$photo) & !is.na(d$photo_license)
-    paste0(ifelse(show, paste0("<img class='pic' alt='' src='", e(d$photo), "'><div class='credit'>", e(d$photo_by), "</div>"), ""),
-      "<strong>", e(name), "</strong><br>", e(head), "<br>", e(fmt_date(d$date, lang, TRUE)),
+  popup <- function(d, name, head) {
+    paste0("<strong>", e(name), "</strong><br>", e(head), "<br>", e(fmt_date(d$date, lang, TRUE)),
       ifelse(d$obscured, paste0("<br>", e(L("obscured"))), ifelse(is.na(d$place), "", paste0("<br>", e(d$place)))),
       ifelse(is.na(d$ssta), "", paste0("<br>", e(L("popup_ssta", signed(d$ssta))))),
       "<br><a target='_blank' rel='noopener' href='", e(d$uri), "'>", e(L("popup_open")), "</a>")
   }
-  # Photos are shown for unusual sightings, not for dead animals
-  observe({
-    req(input$tab == "now")
-    d <- dead(); d <- d[!is.na(d$lat) & d$group != "other", ]; hot <- d$species %in% flagged()$species
-    u <- uobs(); u <- u[u$grade == "research" & !is.na(u$lat) & (u$is_north | u$status %in% c("new_ca", "new_region")), ]
-    m <- leafletProxy("map"); for (g in c("cluster", "dead", "spike", "unusual")) m <- clearGroup(m, g)
+  # Dead animals, for both maps. Clusters carry the same numbers here as in the lists. A click on one opens its details (R/server_details.R).
+  add_points <- function(m, x, group, rad, name, ...) if (!nrow(x)) m else
+    addCircleMarkers(m, data = x, lng = ~lon, lat = ~lat, radius = rad, group = group, label = name, options = pathOptions(pane = "points", base = rad), stroke = TRUE, opacity = 1, ...)
+  draw_dead <- function(id) {
+    m <- on_map(id); d <- dead(); d <- d[!is.na(d$lat) & d$group != "other", ]; hot <- d$species %in% flagged()$species; nm <- name_of(d$taxon_id, d$common, d$sci)
+    for (g in c("cluster", "dead", "spike")) m <- clearGroup(m, g)
     # Rings first, so that the dots stay on top of them. www/map.js keeps them at their true size.
-    z <- clusters(); if (!is.null(z)) { z <- z[order(-z$km), ]
+    z <- clusters(); if (!is.null(z)) { z$i <- seq_len(nrow(z)); z <- z[order(-z$km), ]
       m <- m |> addCircleMarkers(z$lon, z$lat, radius = 9, group = "cluster", fill = FALSE, color = "#fff", weight = 5.5, opacity = .85, options = pathOptions(pane = "points", km = z$km, interactive = FALSE)) |>
-        addCircleMarkers(z$lon, z$lat, radius = 9, group = "cluster", color = "#7f1d1d", weight = 2.5, opacity = 1, dashArray = ifelse(nzchar(z$caution), "5 5", ""), fillColor = "#7f1d1d", fillOpacity = .06, label = z$name,
-          popup = paste0("<strong>", e(z$name), "</strong><br><b>", e(z$times), "</b><br>", e(z$text), ifelse(nzchar(z$caution), paste0("<br><b>", e(L("cl_warn")), ":</b> ", e(z$caution)), "")),
-          popupOptions = POPUP, options = pathOptions(pane = "points", km = z$km)) }
-    add <- function(m, x, group, rad, name, head, photo = FALSE, ...) if (!nrow(x)) m else
-      addCircleMarkers(m, data = x, lng = ~lon, lat = ~lat, radius = rad, group = group, label = name, popup = popup(x, name, head, photo),
-                       popupOptions = POPUP, options = pathOptions(pane = "points", base = rad), stroke = TRUE, opacity = 1, ...)
-    nm <- name_of(d$taxon_id, d$common, d$sci)
-    m |> add(d[!hot, ], "dead", 3, nm[!hot], L("popup_dead"), color = "#fff", weight = .8, fillColor = "#4d4d4d", fillOpacity = .85) |>
-      add(d[hot, ], "spike", 4.5, nm[hot], L("lg_spike"), color = "#fff", weight = 1, fillColor = "#d9480f", fillOpacity = .95) |>
-      add(u, "unusual", 4.5, name_of(u$parent, u$sp_common, u$species), paste0(why(u$status), ". ", seen_in(u)), TRUE, color = "#1b64be", weight = 2.5, fillColor = "#fff", fillOpacity = 1)
+        addCircleMarkers(z$lon, z$lat, radius = 9, layerId = paste0("ring-", z$i), group = "cluster", color = "#7f1d1d", weight = 2.5, opacity = 1, dashArray = ifelse(nzchar(z$caution), "5 5", ""), fillColor = "#7f1d1d", fillOpacity = .06, label = paste0(z$i, ": ", z$name), options = pathOptions(pane = "points", km = z$km)) }
+    m <- m |> add_points(d[!hot, ], "dead", 3, nm[!hot], popup = popup(d[!hot, ], nm[!hot], L("popup_dead")), popupOptions = POPUP, color = "#fff", weight = .8, fillColor = "#4d4d4d", fillOpacity = .85) |>
+      add_points(d[hot, ], "spike", 4.5, nm[hot], popup = popup(d[hot, ], nm[hot], L("lg_spike")), popupOptions = POPUP, color = "#fff", weight = 1, fillColor = "#d9480f", fillOpacity = .95)
+    if (!is.null(z)) { z <- z[order(-z$i), ]; m <- addMarkers(m, z$lon, z$lat, layerId = paste0("cluster-", z$i), group = "cluster", icon = number_icon(z$i), label = paste0(z$i, ": ", z$name),
+      options = markerOptions(alt = paste0(L("cl_number", z$i), ": ", z$name), zIndexOffset = 1000 * (nrow(z) - z$i))) }
+    m
+  }
+  observe({ req(input$tab == "now"); draw_dead("map") })
+  observe({
+    req(input$tab == "now"); m <- on_map("map"); u <- confirmed(uobs()); u <- u[!is.na(u$lat) & (u$is_north | u$status %in% NEW), ]
+    m |> clearGroup("unusual") |> add_points(u, "unusual", 4.5, name_of(u$parent, u$sp_common, u$species), layerId = paste0("sighting-", num2id(u$id)), color = "#1b64be", weight = 2.5, fillColor = "#fff", fillOpacity = 1)
   })
+  output$dead_map <- renderLeaflet(new_map("light") |> addScaleBar("bottomright") |> fitBounds(-124.6, 32.5, -117, 42) |> htmlwidgets::onRender("function(el) { trueSize(this); }"))
+  observe({ req(input$tab == "dead"); draw_dead("dead_map") })
   # Water samples: the latest at each site
   observe({
-    req(input$tab == "now"); m <- leafletProxy("map") |> clearGroup("beach") |> clearGroup("pier")
+    req(input$tab == "now"); m <- on_map("map") |> clearGroup("beach") |> clearGroup("pier")
     add <- function(m, x, group, shape, name, text) if (!NROW(x)) m else addMarkers(m, x$lon, x$lat, group = group, label = name, options = markerOptions(alt = paste0(L(paste0("lg_", group)), ": ", name)),
       popup = paste0("<strong>", e(name), "</strong><br>", text), popupOptions = POPUP, icon = sample_icon(shape, x$over, x$date < today_ca() - WATER$old_days))
     b <- latest_beach(); k <- latest_pier()
@@ -500,14 +561,16 @@ server <- function(input, output, session) {
   output$rate_tbl <- renderUI({ d <- rate()[order(-as.numeric(rate()$date)), ]
     plain_table(setNames(data.frame(fmt_date(d$date, lang, TRUE), num(d$now, 1), num(d$mid, 1), paste(num(d$lo, 1), "–", num(d$hi, 1))),
       c(L("c_date"), L("c_now"), L("c_normal"), L("c_range"))), 2:4) })
-  TOP_CLUSTERS <- 8; TOP_NOTES <- 12
-  output$clusters <- renderUI({
-    z <- clusters(); if (is.null(z)) return(p(class = "empty", L("cl_none"))); k <- head(z, TOP_CLUSTERS)
-    tagList(tags$ul(class = "facts", lapply(seq_len(nrow(k)), function(i) tags$li(
-        span(class = "big", k$times[i]), span(class = "name", k$name[i]), span(class = "why", k$text[i]), if (nzchar(k$caution[i])) span(class = "caution", k$caution[i]),
-        tags$button(type = "button", class = "linkish", onclick = sprintf("seeCluster(%d)", i), `aria-label` = paste0(L("cl_map"), ": ", k$name[i]), L("cl_map"))))),
-      if (nrow(z) > nrow(k)) p(class = "sub", L("cl_more", nrow(k), nrow(z))))
-  })
+  TOP_CLUSTERS <- 5; TOP_NOTES <- 12
+  cluster_items <- function(z, k, text) tags$ol(class = "facts ranked", lapply(k, function(i) tags$li(
+    span(class = "big", z$times[i]), tags$button(type = "button", class = "linkish name", `data-open` = paste0("cluster-", i), span(class = "no", i), span(class = "nm", z$name[i])),
+    span(class = "why", text[i]), if (nzchar(z$caution[i])) span(class = "caution", z$caution[i]))))
+  no_cluster <- function() p(class = "empty", L("cl_none"), L("cl_rule", CLUSTER$min_n, CLUSTER$min_ratio))
+  output$clusters <- renderUI({ z <- clusters(); if (is.null(z)) return(no_cluster()); cluster_items(z, seq_len(nrow(z)), z$text) })
+  output$cluster_list <- renderUI({ z <- clusters(); if (is.null(z)) return(no_cluster()); n <- nrow(z)
+    tagList(cluster_items(z, seq_len(min(TOP_CLUSTERS, n)), L("cl_short", num(z$n), z$km, fmt_date(z$from, lang), fmt_date(z$to, lang))), if (n > TOP_CLUSTERS) p(class = "sub", L("cl_more", TOP_CLUSTERS, n))) })
+  # The same numbers as on the first page
+  output$dead_count <- renderUI({ d <- animals(); p(tags$b(L("dead_count", num(nrow(d)), num(length(unique(d$user))), num(NROW(clusters())))), if (anyNA(d$lat)) L("dead_mapped", num(sum(!is.na(d$lat))))) })
   output$clusters_tbl <- renderUI({ z <- clusters(); some(z)
     plain_table(setNames(data.frame(z$what, paste0(z$where, " (", reg(z$area), ")"), z$km, num(z$n), num(z$expected, 1), ifelse(z$top == 0, "\u2013", num(z$ratio, 1)), num(z$people), num(z$busiest), num(z$repeats),
       paste(fmt_date(z$from, lang), "\u2013", fmt_date(z$to, lang)), ifelse(z$maybe_same, L("cw_same"), ifelse(z$one_person, L("cw_one"), ""))),
@@ -521,10 +584,12 @@ server <- function(input, output, session) {
       tags$a(class = "name", href = d$uri[i], target = "_blank", rel = "noopener", nm[i]), span(class = "why", paste(c(where[i][nzchar(where[i])], fmt_date(d$date[i], lang, TRUE)), collapse = ", ")))))
     tagList(items(seq_len(min(TOP_NOTES, nrow(d)))), if (nrow(d) > TOP_NOTES) tags$details(class = "tbl", tags$summary(L("nt_all", nrow(d))), items((TOP_NOTES + 1):nrow(d))))
   })
+  often <- reactive({ s <- spikes(); if (identical(input$sp_show, "often")) s[s$flag, ] else s })
+  output$sp_rule <- renderUI(p(tags$b(L("sp_count", NROW(flagged()), NROW(spikes()))), L("sp_rule", CFG$min_reports, CFG$min_observers, CFG$min_ratio)))
   output$species <- renderPlotly({
-    s <- spikes(); s <- s[s$group != "other", ]; some(s); s <- head(s[order(-s$flag, -s$reports), ], 15); s$dead <- count_dead(s$species)
+    s <- often(); validate(need(NROW(s) > 0, L(if (NROW(spikes())) "sp_none" else "no_data"))); s <- s[order(-s$flag, -s$reports), ]; s <- head(s, max(15, sum(s$flag))); s$dead <- count_dead(s$species)
     s$label <- name_of(s$taxon_id, s$common, s$species); chart_species(s, L, wide("species")) })
-  species_frame <- reactive({ s <- spikes(); s <- s[s$group != "other", ]; some(s)
+  species_frame <- reactive({ s <- often(); some(s)
     setNames(data.frame(name_of(s$taxon_id, s$common, s$species), grp(s$group), num(count_dead(s$species)), s$reports, s$observers, num(s$expected, 1),
       ifelse(is.na(s$ratio), "–", num(s$ratio, 1)),
       ifelse(is.na(s$lo), "–", paste(num(s$lo, 1), "–", ifelse(is.finite(s$hi), num(s$hi, 1), "∞"))),
@@ -545,25 +610,25 @@ server <- function(input, output, session) {
       language = if (lang == "es") list(search = "Buscar:", info = "_START_ a _END_ de _TOTAL_", infoEmpty = "0", zeroRecords = "Sin resultados",
         infoFiltered = "", paginate = list(previous = "Anterior", `next` = "Siguiente")) else list(infoFiltered = "")))
   place_txt <- function(d) ifelse(d$obscured, L("obscured"), ifelse(is.na(d$place), "", d$place))
-  output$rec_sub <- renderUI({ d <- animals(); p(class = "sub", L("rec_sub", num(nrow(d)), num(length(unique(d$user))), num(sum(!is.na(d$rep_of))))) })
+  output$rec_sub <- renderUI({ d <- listed(); p(class = "sub", L("rec_sub", num(nrow(d)), num(length(unique(d$user))), num(sum(!is.na(d$rep_of))))) })
   remark <- function(d) { m <- num(d$rep_m); days <- num(d$rep_min / 1440)
     dup <- ifelse(d$rep_self, ifelse(is.na(d$rep_min), L("rm_self0", m), L("rm_self", m, num(ceiling(d$rep_min)))), ifelse(d$rep_min == 0, L("rm_other0", m), L("rm_other", m, days)))
     dup <- ifelse(is.na(d$rep_of), "", link(paste0("https://www.inaturalist.org/observations/", num2id(d$rep_of)), htmlEscape(dup)))
     said <- ifelse(d$told %in% 10:5000 | d$many, htmlEscape(L("rm_told", told_txt(d))), ""); paste0(dup, ifelse(nzchar(dup) & nzchar(said), "<br>", ""), said) }
   num2id <- function(x) formatC(x, format = "f", digits = 0, big.mark = "")
-  output$records <- renderDT({ d <- animals(); some(d); d <- d[order(-as.numeric(d$date)), ]
+  output$records <- renderDT({ d <- listed(); some(d); d <- d[order(-as.numeric(d$date)), ]
     dt(setNames(data.frame(as.character(d$date), name_of(d$taxon_id, d$common, d$sci), grp(d$group), reg(d$area), place_txt(d),
       ifelse(is.na(d$ssta), "", signed(d$ssta)), ifelse(d$grade == "research", L("research"), L("needs_id")), remark(d), open_link(d$uri)),
       c(L("c_date"), L("c_species"), L("c_group"), L("c_area"), L("c_place"), L("c_ssta"), L("c_grade"), L("c_remarks"), L("c_link"))), 8:9) })
   csv <- function(d) d[intersect(c("id", "uri", "date", "region", "area", "place", "taxon_id", "sci", "rank", "common", "group", "lat", "lon", "obscured", "ssta", "user", "grade"), names(d))]
   output$dl_dead <- downloadHandler(function() paste0("el-nino-watch-dead-", today(), ".csv"),
-    function(file) { d <- dead(); write.csv(cbind(csv(d), data.frame(time = d$time, town = d$town, possible_duplicate_of = num2id(d$rep_of), duplicate_by_same_person = d$rep_self, duplicate_metres = round(d$rep_m), duplicate_minutes = round(d$rep_min, 1),
+    function(file) { d <- if (is.null(only())) dead() else listed(); write.csv(cbind(csv(d), data.frame(time = d$time, town = d$town, possible_duplicate_of = num2id(d$rep_of), duplicate_by_same_person = d$rep_self, duplicate_metres = round(d$rep_m), duplicate_minutes = round(d$rep_min, 1),
       dead_in_note = d$told, note_says_many = d$many)), file, row.names = FALSE, na = "") })
 
   # ---- Unusual sightings
   SHOW <- 12
   output$cards <- renderUI({
-    u <- unusual(); if (is.null(u)) return(p(class = "empty", L("no_unusual")))
+    u <- unusual(); if (is.null(u)) return(p(class = "empty", L("no_unusual"), if (identical(input$rg_show, "north")) L("rg_rule_north", BEYOND) else if (identical(input$rg_show, "new")) L("rg_rule_new") else L("rg_rule", CFG$rare_max)))
     k <- head(u, SHOW)
     tagList(
       tags$ul(class = "cards", lapply(seq_len(nrow(k)), function(i) { x <- k[i, ]; nm <- name_of(x$parent, x$sp_common, x$species)
@@ -580,18 +645,35 @@ server <- function(input, output, session) {
             tags$p(class = "k", L("card_earlier")),
             tags$dl(tags$dt(L("card_here", L(x$region))), tags$dd(num(x$prior_here)), tags$dt(L("card_rest")), tags$dd(num(x$prior_all - x$prior_here)),
               if (!is.na(x$gbif)) tagList(tags$dt(L("card_gbif", L(x$region))), tags$dd(num(x$gbif)))),
+            if (!is.na(x$q50)) tags$dl(tags$dt(L("card_range")), tags$dd(lat_span(x$q25, x$q75)), if (!is.na(x$top)) tagList(tags$dt(L("card_far")), tags$dd(far_txt(km_north(x$top, x$q50))))),
+            if (nzchar(no_map(x$map))) tags$p(class = "nomap", no_map(x$map)) else if (x$map == "edge") tags$dl(tags$dt(L("card_map")), tags$dd(L("map_ends", lat_span(x$map_north, digits = 1))), if (beyond_map(km_north(x$top, x$map_north))) tagList(tags$dt(L("card_beyond")), tags$dd(tags$b(far_txt(km_north(x$top, x$map_north)))))),
             if (!is.na(x$ssta)) tags$dl(tags$dt(L("card_water")), tags$dd(paste(signed(x$ssta), "°C"))),
+            tags$button(type = "button", class = "linkish", `data-open` = paste0("sighting-", num2id(x$id)), `aria-label` = paste0(L("det_open"), ": ", nm), L("det_open")),
             if (!is.na(x$photo) && !is.na(x$photo_license)) div(class = "credit", x$photo_by)))
       })),
       if (nrow(u) > SHOW) p(class = "sub", L("more", SHOW, nrow(u))))
   })
+  output$rg_count <- renderUI({ u <- unusual(); if (!is.null(u)) p(tags$b(L(if (nrow(u) == 1) "rg_count1" else "rg_count", num(nrow(u))))) })
+  observe({ u <- uobs(); u <- u[!duplicated(u$parent), ]; nm <- name_of(u$parent, u$sp_common, u$species); o <- order(nm); now <- isolate(input$rg_one)
+    updateSelectInput(session, "rg_one", choices = setNames(c("all", u$parent[o]), c(L("rg_every"), nm[o])), selected = if (isTRUE(now %in% u$parent)) now else "all") })
   output$unusual <- renderDT({ u <- unusual(); some(u)
     dt(setNames(data.frame(name_of(u$parent, u$sp_common, u$species), u$species, reg(u$region),
-      paste0(why(u$status), ifelse(u$any_north, paste0("; ", L("s_north")), "")), seen_in(u),
+      paste0(why(u$status), ifelse(u$any_north, paste0("; ", L("s_north")), ""), ifelse(u$any_beyond, paste0("; ", L("s_beyond")), "")), seen_in(u),
       u$n, u$people, u$prior_here, as.character(u$latest), open_link(u$uri)),
       c(L("c_species"), "Taxon", L("c_region"), L("c_why"), L("c_seen_in"), L("c_records"), L("c_observers"), L("c_prior"), L("c_date"), L("c_link"))), 10) })
   output$dl_unusual <- downloadHandler(function() paste0("el-nino-watch-unusual-", today(), ".csv"),
-    function(file) { u <- uobs(); write.csv(cbind(csv(u), u[c("status", "is_north", "prior_here", "prior_all", "gbif")], one_place_only = u$one, possible_vagrant = u$stray), file, row.names = FALSE, na = "") })
+    function(file) { u <- uobs(); write.csv(cbind(csv(u), u[c("status", "is_north", "prior_here", "prior_all", "gbif")], one_place_only = u$one, possible_vagrant = u$stray, known_from_south = u$from_south,
+      range_lat_25 = u$q25, range_lat_centre = u$q50, range_lat_75 = u$q75, range_squares = u$cells, km_north_of_centre = round(u$km_north), iucn_map_north_edge = u$map_north, km_north_of_iucn_map = round(pmax(0, u$km_map))), file, row.names = FALSE, na = "") })
+  # Where these species usually live: one row for each species, at its northernmost sighting in this place and period
+  far_txt <- function(km) { v <- num(abs(round(km, -1))); ifelse(is.na(km), "", ifelse(km < 0, L("km_south", v), L("km_north", v))) }
+  far <- reactive({ u <- unusual(); if (is.null(u)) return(NULL); u <- u[order(-u$top), ]; u <- u[!duplicated(u$parent), ]; u$km <- km_north(u$top, u$q50); u$km_map <- km_north(u$top, u$map_north); u$label <- name_of(u$parent, u$sp_common, u$species); u[order(-u$km), ] })
+  output$ranges_text <- renderUI({ d <- far(); req(d); if (is.null(DATA()$ranges)) return(p(class = "empty", L("src_none"))); k <- !is.na(d$km); if (!any(k)) return(p(class = "empty", L("rr_none"))); m <- !is.na(d$map_north); u <- unusual()
+    tagList(p(L("rr_north", num(length(unique(u$parent[u$any_north])))), if (any(m)) L("rr_beyond", BEYOND, num(length(unique(u$parent[u$any_beyond]))), num(sum(m)))), p(class = "sub", if (sum(k) > FAR) L("rr_first", FAR, num(sum(k))), if (any(!k)) L("rr_few", num(sum(!k))))) })
+  FAR <- 15
+  output$ranges <- renderPlotly({ d <- far(); some(d); d <- d[!is.na(d$km), ]; some(d); d <- head(d, FAR); d$tag <- far_txt(d$km)
+    k <- if (is.null(region())) "south" else if (local()) CFG$areas$region[CFG$areas$key == region()] else region(); from <- RANGE$edge[[k]]; chart_ranges(d, L, wide("ranges"), c(from, if (is.null(region())) 42 else min(c(42, RANGE$edge[RANGE$edge > from])))) })
+  output$ranges_tbl <- renderUI({ d <- far(); d <- d[!is.na(d$km), ]; req(NROW(d) > 0)
+    plain_table(setNames(data.frame(d$label, reg(d$region), lat_span(d$q25, d$q75), lat_span(d$q50), lat_span(d$top, digits = 1), far_txt(d$km), ifelse(d$map == "edge", lat_span(d$map_north, digits = 1), no_map(d$map, short = TRUE)), ifelse(beyond_map(d$km_map), far_txt(d$km_map), "")), c(L("c_species"), L("c_region"), L("rr_bar"), L("rr_centre"), L("rr_dot"), L("card_far"), L("rr_edge"), L("card_beyond"))), 3:8) })
   output$needs_id <- renderDT({ d <- uobs(); d <- d[d$grade != "research", ]; some(d)
     d <- d[order(match(d$status, c("new_ca", "new_region", "surge", "rare")), -as.numeric(d$date)), ]
     dt(setNames(data.frame(as.character(d$date), name_of(d$parent, d$sp_common, d$species), d$species, reg(d$area),
@@ -614,7 +696,7 @@ server <- function(input, output, session) {
   kind_name <- function(k) vapply(k, function(x) L(paste0("l_", x)), "", USE.NAMES = FALSE)
   say <- function(d, k, key = "ch_") { x <- d[d$change == k, ]; if (k == "less") x <- x[rev(seq_len(nrow(x))), ]; if (nrow(x)) p(tags$b(paste0(L(paste0(key, k)), ":")), paste0(paste0(x$label, " (", x$tag, ")", collapse = ", "), ".")) }
   kinds_table <- function(d, key = "ch_", without = NULL) {      # one column for each year; `without` is one more column of numbers
-    year <- vapply(windows(window()), function(w) { y <- unique(format(w, "%Y")); if (length(y) == 1) y else paste0(y[1], "\u2013", substr(y[2], 3, 4)) }, "")
+    year <- year_names(window())
     t <- data.frame(d$label, num(d$y4), num(d$y3), num(d$y2), num(d$y1), num(d$people), d$tag); if (!is.null(without)) t$without <- without; t$change <- vapply(d$change, function(k) L(paste0(key, k)), "")
     plain_table(setNames(t, c(L("c_life"), rev(year), L("c_ratio"), if (!is.null(without)) L("c_without"), L("c_change"))), seq(2, ncol(t) - 1))
   }
@@ -705,6 +787,14 @@ server <- function(input, output, session) {
   latest_pier  <- reactive(latest_samples(pier()))
   count_txt <- function(b) { v <- function(x) ifelse(is.na(x), L("not_tested"), num(x)); L("beach_counts", v(b$enterococcus), v(b$fecal), v(b$total)) }
   pier_now <- reactive({ k <- pier(); k[in_window(k$date, window()), ] })
+  # The station behind the summary on the first page: the highest toxin result, its date and its source
+  output$piers_text <- renderUI({
+    if (is.null(pier())) return(missing_data("water")); k <- pier_now(); if (!NROW(k)) return(NULL)      # then the chart says that there are no samples
+    t <- k[!is.na(k$toxin), ]; if (!nrow(t)) return(p(tags$b(L("t_toxin_none")), L("bl_tests", 0, nrow(k))))
+    top <- t[order(-t$toxin, -as.numeric(t$date))[1], ]; over <- unique(t$name[t$toxin > WATER$toxin])
+    p(tags$b(L("bl_over", length(over), length(unique(t$name)))), if (top$toxin == 0) L("t_toxin_zero") else L("t_toxin_note", num(top$toxin, 2), top$name, fmt_date(top$date, lang, TRUE)), L("bl_tests", nrow(t), nrow(k)),
+      tags$a(href = paste0("https://erddap.sccoos.org/erddap/tabledap/HABs-", top$site, ".html"), target = "_blank", rel = "noopener", L("bl_source", top$name)))
+  })
   output$piers <- renderPlotly({ k <- pier_now(); validate(need(NROW(k) > 0, L("bl_none"))); chart_piers(k, L, lang, wide("piers")) })
   output$piers_tbl <- renderUI({
     k <- pier_now(); req(NROW(k) > 0); z <- latest_samples(k); n <- table(factor(k$site, z$site)); o <- tapply(sample_over(k), factor(k$site, z$site), sum)
@@ -732,22 +822,8 @@ server <- function(input, output, session) {
   output$dl_beach <- downloadHandler(function() paste0("el-nino-watch-beach-tests-", today(), ".csv"),
     function(file) write.csv(beach_now()[c("county", "site", "name", "spot", "date", "region", "area", "lat", "lon", "enterococcus", "fecal", "total", "over", "source")], file, row.names = FALSE, na = ""))
 
-  # ---- Ocean
-  events <- reactive(event_table(DATA()$monthly, region() %||% "coast"))
-  output$events <- renderPlotly(chart_events(events(), L, lang, wide("events")))
-  output$events_tbl <- renderUI({ e <- events(); w <- reshape(e[c("event", "k", "value")], idvar = "k", timevar = "event", direction = "wide")
-    w <- w[order(w$k), ]; plain_table(setNames(data.frame(month_label(w$k, lang), lapply(w[-1], function(x) ifelse(is.na(x), "", signed(x)))),
-      c(L("c_month"), sub("value.", "", names(w)[-1]))), 2:ncol(w)) })
-  ssta <- reactive({ s <- DATA()$sst; s[s$product == "ssta" & s$region %in% (region() %||% CFG$regions$key), ] })
-  output$ssta <- renderPlotly(chart_ssta(ssta(), L, lang, wide("ssta")))
-  wide_ssta <- function(s) { days <- sort(unique(s$date), decreasing = TRUE); days <- days[seq(1, length(days), by = 7)]
-    ks <- intersect(c(CFG$regions$key, CFG$areas$key), s$region); out <- data.frame(fmt_date(days, lang, TRUE))
-    for (k in ks) out[[k]] <- signed(s$value[s$region == k][match(days, s$date[s$region == k])]); setNames(out, c(L("c_date"), reg(ks))) }
-  output$ssta_tbl <- renderUI({ w <- wide_ssta(ssta()); plain_table(w, 2:ncol(w)) })
-  nino <- reactive(DATA()$enso[DATA()$enso$date >= as.Date("2025-01-01"), ])
-  output$nino <- renderPlotly(chart_nino(nino(), L, lang, wide("nino")))
-  output$nino_tbl <- renderUI({ n <- nino()[rev(seq_len(nrow(nino()))), ]
-    plain_table(setNames(data.frame(fmt_date(n$date, lang, TRUE), signed(n$nino34)), c(L("c_date"), "Niño 3.4, °C")), 2) })
+  # ---- Ocean, and the details of a cluster or a sighting: two files that use everything defined above
+  for (f in c("server_ocean", "server_details")) source(file.path("R", paste0(f, ".R")), local = TRUE, encoding = "UTF-8")
 }
 
 shinyApp(ui, server)

@@ -1,6 +1,6 @@
 ## Qué muestra
 
-Este panel coloca los registros de iNaturalist de la costa de California junto a la temperatura diaria del océano y a muestras de agua. Señala animales hallados muertos con más frecuencia de lo habitual, especies que aparecen donde rara vez o nunca se habían registrado y vida marina que la gente ve con más o menos frecuencia que antes. Cubre las mismas regiones y especies marinas que el proyecto [El Niño Watch California](https://www.inaturalist.org/projects/el-nino-watch-california-2026-2027), desde el 1 de octubre de 2026. Se excluyen las especies de agua dulce y de tierra que el proyecto también acepta, como las carpas y los cangrejos de río. Los colimbos, los zambullidores y las tortugas laúd no están en el proyecto, pero aquí sí se cuentan.
+Este panel coloca los registros de iNaturalist de la costa de California junto a datos del océano: temperatura diaria, olas de calor marinas, clorofila, surgencia y muestras de agua. Señala animales hallados muertos con más frecuencia de lo habitual, especies que aparecen donde rara vez o nunca se habían registrado y vida marina que la gente ve con más o menos frecuencia que antes. Cubre las mismas regiones y especies marinas que el proyecto [El Niño Watch California](https://www.inaturalist.org/projects/el-nino-watch-california-2026-2027), desde el 1 de octubre de 2026. Se excluyen las especies de agua dulce y de tierra que el proyecto también acepta, como las carpas y los cangrejos de río. Los colimbos, los zambullidores y las tortugas laúd no están en el proyecto, pero aquí sí se cuentan.
 
 Una señal aquí es un motivo para investigar, no una prueba de que El Niño sea la causa.
 
@@ -46,6 +46,7 @@ Una concentración es un tramo de costa con muchos más animales muertos de lo n
 - **Dos advertencias.** "Sobre todo una persona" significa que la concentración no destacaría sin su observador más activo. "Quizá los mismos animales" significa que al menos la mitad de los registros podrían repetir los de otra persona. En el otoño de 2024, 13 personas registraron un pez guitarra muerto cerca de Carpinteria, y las fotos que revisamos muestran solo uno o dos peces.
 - **La causa no es que haya más gente.** Dentro de estos círculos registró vida marina cerca de 1.5 veces más gente que antes. El 24 de diciembre de 2026 comparamos las concentraciones con ese número, en lugar del número de toda la zona local. Las 29 que se pudieron revisar siguieron al menos 2.5 veces por encima de lo normal.
 - **No se incluyen los registros con ubicación difuminada,** porque no se conoce su lugar real.
+- **Una concentración puede cruzar el límite entre dos zonas.** Aparece en la zona con la mayor parte de sus animales, y siempre con todos sus registros.
 
 ## Posibles duplicados
 
@@ -69,9 +70,17 @@ Las gráficas de "Cambios de distribución" y "Más y menos comunes" comparan cu
 
 ## Cómo se encuentran los cambios de distribución
 
-Las especies del sur empezaron a llegar en julio de 2026. Por eso cada especie vista desde el 1 de julio se compara con todos los registros de iNaturalist de la misma región anteriores a esa fecha. Aparece en la lista si tenía cinco o menos, o si al menos tres personas la han registrado más veces esta temporada que en todos los años anteriores juntos. **Conocidas de más al sur** significa que la mayoría de sus registros previos en California, y al menos seis, vienen de regiones más al sur, o que tenía más registros en el Pacífico mexicano que en toda California. **La más al norte en iNaturalist** significa que ningún registro previo de esa especie en iNaturalist está más al norte en la costa oeste de Norteamérica. El conteo de museos y muestreos viene de GBIF, sin los registros de iNaturalist. No se cuentan los muestreos que buscaron la especie y no la encontraron.
+Las especies del sur empezaron a llegar en julio de 2026. Por eso cada especie vista desde el 1 de julio se compara con todos los registros de iNaturalist de la misma región anteriores a esa fecha. Aparece en la lista si tenía cinco o menos, o si al menos tres personas la han registrado más veces esta temporada que en todos los años anteriores juntos. **Conocidas de más al sur** significa que el centro de su distribución habitual queda al sur de la región donde se vio. **La más al norte en iNaturalist** significa que ningún registro previo de esa especie en iNaturalist está más al norte en la costa oeste de Norteamérica. El conteo de museos y muestreos viene de GBIF, sin los registros de iNaturalist. No se cuentan los muestreos que buscaron la especie y no la encontraron.
 
-**Un solo lugar** significa que todos los registros confirmados de la especie en esa región desde el 1 de julio están a menos de 10 km entre sí. Si no, dice **Varios lugares**. Un solo lugar puede ser un animal extraviado (divagante), unos pocos animales en un mismo punto o el primero de muchos. Los registros no permiten saber cuál. Las palabras **posible divagante** se añaden solo a animales nuevos o raros en la región que además se conocen de más al sur, o que nunca se habían registrado tan al norte. Un ave o una ballena puede visitar varios lugares, así que varios lugares no prueban que haya varios animales. La etiqueta cambia sola cuando otras personas encuentran la especie en otro sitio. Nunca quita un registro ni cambia un conteo. Para ver los posibles divagantes, escribe "divagante" en el buscador de la tabla.
+**La distribución habitual** de una especie viene de todos sus registros hasta 2025 en OBIS y GBIF, en el Pacífico oriental, de 10° S a 62° N. Los registros de 2026 quedan fuera, porque El Niño mismo mueve a los animales. Contamos los cuadros de medio grado donde se registró la especie, no los registros, para que los lugares con muchos muestreos no dominen. El centro es la latitud intermedia de esos cuadros, y la barra gris contiene su mitad central. Esto sigue los informes de primeros avistamientos de la bahía de Monterey y San Diego. En 46 especies que muestran esos informes, la mitad de nuestros centros están a menos de 0.55° (61 km) de los suyos, y 9 de cada 10 a menos de 2°. Una especie con menos de 10 cuadros no tiene aquí distribución habitual. En ese caso, "conocida de más al sur" significa que la mayoría de sus registros previos en California, y al menos seis, vienen de regiones más al sur, o que tenía más registros en el Pacífico mexicano que en toda California. Los informes llaman del sur a una especie solo cuando tres cuartas partes de su distribución quedan al sur de la ecorregión marina. Aquí usamos el centro. De otro modo, los peces del golfo de California, que llega hasta 31° N, no contarían como especies del sur en San Diego.
+
+**Más al norte de lo conocido** muestra una especie cuando se cumple al menos una de dos comprobaciones. O bien ningún registro anterior de iNaturalist está más al norte, o bien se vio al menos 100 km más allá de su mapa de la UICN. La primera sirve para todas las especies. La segunda es un extra, porque la Lista Roja de la UICN tiene mapas de distribución de la mayoría de los peces, tiburones, tortugas y mamíferos marinos, pero de muy pocas babosas, cangrejos, medusas o algas. Donde no hay mapa, la ficha dice "Sin mapa de la UICN para esta costa", y nada más cambia.
+
+**El mapa de la UICN** no depende de nuestros registros. Comparamos cada avistamiento con el borde norte del mapa en la costa abierta. Los mapas son aproximados y a menudo terminan en una frontera, así que solo cuenta un avistamiento al menos 100 km al norte del borde. En el golfo de California muchos mapas llegan a 31.8° N, pero un pez de allí tiene que rodear la punta de la península para llegar aquí. Por eso el golfo no cuenta para el borde. Las aves también quedan fuera, porque sus mapas incluyen lugares que solo cruzan en su migración. Un avistamiento fuera del mapa puede ser un cambio real, un animal extraviado o un hueco en el mapa. El centro del mapa de la UICN da la misma respuesta que nuestra distribución habitual a "conocida de más al sur" en 145 de 153 casos. Guardamos solo la latitud del borde, porque la UICN no permite redistribuir sus mapas.
+
+**"1,470 km al norte"** es la distancia desde el centro de la distribución hasta el avistamiento más al norte en el lugar y periodo elegidos, redondeada a 10 km. Indica qué tan inusual es el lugar, no cuánto nadó un animal.
+
+**Un solo lugar** significa que todos los registros confirmados de la especie en esa región desde el 1 de julio están a menos de 10 km entre sí. Si no, dice **Varios lugares**. Un solo lugar puede ser un animal extraviado (divagante), unos pocos animales en un mismo punto o el primero de muchos. Los registros no permiten saber cuál. Las palabras **posible divagante** se añaden solo a animales nuevos o raros en la región que además se conocen de más al sur, o que nunca se habían registrado tan al norte. Un ave o una ballena puede visitar varios lugares, así que varios lugares no prueban que haya varios animales. La etiqueta cambia sola cuando otras personas encuentran la especie en otro sitio. Nunca quita un registro ni cambia un conteo. Para ver los posibles divagantes, escriba "divagante" en el buscador de la tabla.
 
 iNaturalist oculta algunas posiciones exactas, por ejemplo de especies amenazadas, y muestra en su lugar un punto al azar dentro del mismo cuadro de 0.2 grados (unos 20 km). Un registro oculto cuenta como un segundo lugar solo si todo su cuadro está a más de 10 km.
 
@@ -105,13 +114,58 @@ La temperatura superficial diaria a 5 km es de NOAA Coral Reef Watch, leída del
 
 La bahía de San Francisco no tiene temperatura aquí. Lo "normal" de NOAA viene de años en que sus datos aún no separaban la bahía del océano. Los datos más nuevos sí lo hacen, así que la bahía parecería 6 a 7 °C demasiado cálida cada julio, con o sin El Niño. La bahía y el mar hasta unos 15 km frente al Golden Gate quedan fuera de todos los promedios, y los registros de dentro de la bahía no muestran temperatura del agua.
 
+## Olas de calor marinas
+
+Una ola de calor marina son al menos 5 días seguidos más cálidos que 9 de cada 10 días como esos de 1985–2012, en el mismo punto y época del año. Una pausa de 1 o 2 días no la termina cuando siguen al menos otros 5 días cálidos. Un solo día cálido nunca es una ola de calor. Es la definición de [Hobday y otros 2016](https://doi.org/10.1016/j.pocean.2015.12.014), como la usa NOAA Coral Reef Watch en su [Marine Heatwave Watch](https://www.coralreefwatch.noaa.gov/product/marine_heatwave/index.php) (versión 1.0.1, celdas de 5 km, cada día).
+
+- **Publicado por NOAA y usado tal cual:** la categoría de cada celda y día, de 1 (moderada) a 5 (más que extrema), la temperatura normal y el límite de cada día del año y, desde el 13 de octubre de 2026, los días que lleva.
+- **Calculado aquí, no son productos de NOAA:** cuándo empezó y terminó un evento, su pico, sus grados-día, los días que llevaba antes del 13 de octubre de 2026 y la parte de la costa en ola de calor. El pico es el día más cálido frente a lo normal. Los grados-día suman los grados sobre lo normal de todos los días del evento.
+- **Siempre una celda a la vez.** Nunca se suman días de lugares distintos. La "duración típica" es el valor intermedio de todas las celdas en ola de calor. La parte de la costa cuenta solo las celdas con datos.
+- **NOAA cuenta desde el primer día cálido.** Sus valores de 1 a 4 días son periodos cálidos que aún no son olas de calor, así que aquí quedan fuera.
+- **Qué tan bien coincide nuestra parte.** Nuestras duraciones son iguales a las de NOAA en los 436,566 casos que se pueden comparar (del 13 de octubre al 29 de diciembre de 2026). Las categorías calculadas de nuevo con la temperatura diaria coinciden con las de NOAA en al menos el 99.98% de 7.8 millones de casos (2022 a 2025).
+- **Dos valores normales distintos.** La temperatura frente a lo normal usa 1985–1990 y 1993, y las olas de calor usan 1985–2012, así que pueden diferir un poco.
+- **El calentamiento a largo plazo también cuenta.** Los años que definen lo normal no cambian. A medida que el océano se calienta, los días de ola de calor son más comunes, con o sin El Niño.
+- **Falta un día.** El archivo de NOAA del 29 de febrero de 2024 contiene valores imposibles, así que ese día no tiene datos aquí.
+
+## Clorofila
+
+La clorofila-a es el pigmento verde del plancton vegetal, la base de la cadena alimentaria. Los satélites la estiman a partir del color del mar. La página muestra miligramos por metro cúbico (mg/m³) en celdas de 4 km, como promedios de 7 días, de los sensores VIIRS a través de NOAA CoastWatch.
+
+- **Dos satélites.** Suomi NPP da lo normal (2012–2025) y esta temporada hasta que dejó de funcionar, el 2 de noviembre de 2026. Las semanas siguientes vienen de NOAA-20, en un producto que NOAA llama experimental. En 127 semanas que ambos vieron, NOAA-20 midió un 3% más en promedio. Semanas sueltas pueden diferir un 20%.
+- **Comparada como proporción.** Unas pocas manchas verdes tienen muchas veces más clorofila que el resto y dominarían un promedio simple. Por eso cada celda se compara con las mismas semanas de 2012–2025 en escala logarítmica, donde la mitad y el doble son pasos del mismo tamaño. "0.6× lo normal" significa el 60% de la concentración habitual.
+- **Las nubes son vacíos, nunca cero.** Lo actual y lo normal se comparan en las mismas celdas. Una semana queda en blanco cuando se pudo ver menos del 30% del agua de un lugar. No se usa ningún producto con vacíos rellenados.
+- **Menos segura cerca de la costa.** El lodo y el agua de los ríos pueden parecer clorofila. Los promedios excluyen la bahía de San Francisco y las celdas a menos de 2 km de la costa. El mapa también muestra las celdas cercanas a la costa.
+- **Lo que no muestra.** No mide toxinas. No prueba que falte alimento a los animales. No es la velocidad a la que crece el plancton.
+
+## Surgencia
+
+El viento a lo largo de la costa empuja el agua superficial mar adentro, y agua más profunda sube a reemplazarla. Dos índices diarios ([Jacox y otros 2018](https://doi.org/10.1029/2018JC014187)) distinguen dos cosas:
+
+- **CUTI: cuánta agua sube,** en metros cúbicos por segundo por cada metro de costa (m²/s). Por debajo de 0, el agua se hunde.
+- **BEUTI: cuánto nitrato trae,** en milimoles por segundo por cada metro de costa (mmol/m/s). Cuando el agua profunda está cálida contiene poco nitrato, así que puede subir mucha agua y aun así alimentar a poco plancton.
+
+Qué conviene saber de ellos:
+
+- **Estimaciones regionales.** Hay un valor por cada grado de latitud, desde la costa hasta 75 km mar adentro. Cada lugar usa las franjas que toca. La bahía de Monterey usa 37° N, que cubre de 36.5 a 37.5° N. Las zonas vecinas pueden compartir una franja y entonces muestran los mismos números.
+- **No se miden directamente.** Ambos vienen de modelos del océano y de los vientos. El nitrato se estima a partir de la temperatura del agua que sube, y esa relación puede ser más débil en un año inusual.
+- **Lo normal** es el valor intermedio de los mismos 30 días de 1988–2025. El rango gris contiene 8 de cada 10 de esos años.
+- **De dos a tres semanas de retraso.** El autor actualiza los archivos cerca de una vez al mes.
+
+## Contexto ambiental
+
+Los detalles de cada concentración y de cada avistamiento inusual muestran el mar ese día y en los 7 y 30 días previos. No se usa nada posterior al registro. Una concentración lo muestra para su primer registro y para el más reciente.
+
+- **Dónde.** La temperatura y la ola de calor vienen de la celda de agua costera de 5 km más cercana, a 25 km como máximo. La clorofila es el promedio del agua a menos de 15 km. La surgencia es una estimación regional para la latitud. Cuando iNaturalist oculta el lugar exacto, se usan promedios de toda la zona local, y el panel lo indica.
+- **Cuándo.** La clorofila usa solo promedios que ya habían terminado ese día. Los datos de surgencia llegan semanas después, así que los registros nuevos pueden no tenerlos aún. Cada panel indica las fechas, cuánto se pudo ver, qué es lo normal y la fuente.
+- **Qué significa.** Son condiciones en el mismo momento y lugar, no la causa de una muerte. Las enfermedades, las toxinas, las tormentas, las redes y los barcos también matan animales.
+
 ## Algas tóxicas
 
 Las algas *Pseudo-nitzschia* pueden producir ácido domoico, una toxina que enferma y mata a lobos marinos y aves.
 
 - **Muestras en muelles.** Científicos del programa CalHABMAP (vigilancia y alerta de floraciones de algas nocivas de California) toman muestras de agua en muelles cerca de una vez por semana. Los niveles de vigilancia son 10,000 células del alga por litro y 0.5 ng de ácido domoico por mL. Son los niveles que usa el modelo de NOAA. No son límites para mariscos.
 - **Modelo de algas.** C-HARM, un modelo de NOAA CoastWatch con celdas de 3 km, da la probabilidad diaria de que el ácido domoico supere ese nivel, para el mismo día y hasta tres días después. La versión regular se detuvo el 2 de noviembre de 2026, así que el mapa muestra la versión experimental 4. Bajo su escala de colores, el mapa también muestra el último análisis real de toxina de un muelle en el lugar elegido, hasta el día mostrado.
-- **Qué tan bien funciona.** Lo comparamos con muestras de siete muelles, de junio de 2024 a diciembre de 2026. Dio una probabilidad media de toxina del 69%, pero solo el 5% de 489 muestras superó el nivel. Cuando indicó más del 80%, lo superaron 2 de 159 muestras. La versión regular dio el mismo resultado. El modelo describe el mar abierto en celdas de 3 km, así que quizá funcione mejor lejos de la costa que en un muelle, pero no pudimos comprobarlo. Usa primero las muestras de los muelles.
+- **Qué tan bien funciona.** Lo comparamos con muestras de siete muelles, de junio de 2024 a diciembre de 2026. Dio una probabilidad media de toxina del 69%, pero solo el 5% de 489 muestras superó el nivel. Cuando indicó más del 80%, lo superaron 2 de 159 muestras. La versión regular dio el mismo resultado. El modelo describe el mar abierto en celdas de 3 km, así que quizá funcione mejor lejos de la costa que en un muelle, pero no pudimos comprobarlo. Use primero las muestras de los muelles.
 
 ## Análisis de bacterias en playas
 
@@ -136,4 +190,20 @@ Los condados analizan las playas en busca de bacterias que llegan con las aguas 
 
 ## Fuentes
 
-iNaturalist, sus observadores e identificadores (las fotos conservan sus licencias). NOAA Coral Reef Watch v3.1. NOAA Climate Prediction Center. GBIF.org. [CalHABMAP](https://calhabmap.org), a través del Southern California Coastal Ocean Observing System. [C-HARM](https://coastwatch.pfeg.noaa.gov/erddap/griddap/wvcharmV4_0day.html), NOAA CoastWatch. Análisis de playas: [California State Water Resources Control Board](https://data.ca.gov/dataset/surface-water-fecal-indicator-bacteria-results) y County of Santa Cruz Environmental Health. Las áreas marinas protegidas y las regiones provienen de las aplicaciones CalCoast. Línea de costa: U.S. Census Bureau y Natural Earth. Fondos del mapa: Esri, National Geographic y sus socios. Método de mortalidad: Ellis-Soto y otros, *[Global monitoring of wildlife mortality through participatory science in near-real time](https://doi.org/10.1002/fee.70087)*, Frontiers in Ecology and the Environment, 2026.
+| Qué | Fuente | Unidad y detalle | Se compara con |
+|---|---|---|---|
+| Animales y algas | iNaturalist | Registros y personas, cada día | Mismas fechas de los cuatro años anteriores |
+| Distribución habitual | OBIS y GBIF | Latitud, cuadros de 0.5° | Registros hasta 2025 |
+| Borde norte del mapa de distribución | Lista Roja de la UICN 2025 | Latitud, celdas de 250 km² | Avistamientos de esta temporada |
+| Temperatura del agua | NOAA Coral Reef Watch 3.1 | °C, 5 km, cada día | 1985–1990 y 1993 |
+| Olas de calor marinas: categoría, días que llevan | NOAA Coral Reef Watch, Marine Heatwave Watch 1.0.1 | De 1 a 5, días, 5 km, cada día | 1985–2012, 9 de cada 10 días |
+| Olas de calor marinas: inicio, fin, pico, grados-día | Calculado aquí con los valores diarios de NOAA | °C y °C × días, una celda de 5 km | 1985–2012, promedio |
+| Clorofila-a | NOAA CoastWatch, VIIRS en Suomi NPP y NOAA-20 | mg/m³, 4 km, 7 días | Mismas semanas de 2012–2025 |
+| Agua que sube (CUTI) | Jacox y otros 2018 | m²/s, 1° de latitud, cada día | Mismos 30 días de 1988–2025 |
+| Nitrato que trae (BEUTI) | Jacox y otros 2018 | mmol/m/s, 1° de latitud, cada día | Mismos 30 días de 1988–2025 |
+| Niño 3.4 | NOAA Climate Prediction Center | °C, cada semana | 1991–2020 |
+| Algas tóxicas en muelles | CalHABMAP y SCCOOS | Células por litro y ng/mL, casi cada semana | 10,000 células por litro, 0.5 ng/mL |
+| Modelo de floraciones | NOAA CoastWatch, C-HARM 4 | Probabilidad en %, 3 km, cada día | Experimental, ver arriba |
+| Bacterias en playas | State Water Board, condado de Santa Cruz | Bacterias por 100 mL | Límites de California por muestra |
+
+iNaturalist, sus observadores e identificadores (las fotos conservan sus licencias). NOAA Coral Reef Watch v3.1. NOAA Climate Prediction Center. [NOAA CoastWatch](https://coastwatch.noaa.gov/cwn/products/noaa-viirs-chlorophyll-concentration.html). [Índices de surgencia costera](https://mjacox.com/upwelling-indices/) de Michael Jacox y otros. Ocean Biodiversity Information System ([OBIS](https://obis.org)). [GBIF.org](https://www.gbif.org). World Register of Marine Species ([WoRMS](https://www.marinespecies.org)). UICN 2025, [The IUCN Red List of Threatened Species](https://www.iucnredlist.org), versión 2025-2, solo para uso no comercial, consultada el 31 de diciembre de 2026 en la [copia pública](https://s3-west.nrp-nautilus.io/public-iucn/iucn-ranges-2025/README.md) del Boettiger Lab, UC Berkeley. [CalHABMAP](https://calhabmap.org), a través del Southern California Coastal Ocean Observing System. [C-HARM](https://coastwatch.pfeg.noaa.gov/erddap/griddap/wvcharmV4_0day.html), NOAA CoastWatch. Análisis de playas: [California State Water Resources Control Board](https://data.ca.gov/dataset/surface-water-fecal-indicator-bacteria-results) y County of Santa Cruz Environmental Health. Las áreas marinas protegidas y las regiones provienen de las aplicaciones CalCoast. Línea de costa: U.S. Census Bureau y Natural Earth. Fondos del mapa: Esri, National Geographic y sus socios. Método de mortalidad: Ellis-Soto y otros, *[Global monitoring of wildlife mortality through participatory science in near-real time](https://doi.org/10.1002/fee.70087)*, Frontiers in Ecology and the Environment, 2026.

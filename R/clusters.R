@@ -103,12 +103,21 @@ find_clusters <- function(d, people, window, now = 1, years = seq_along(windows(
   out <- out[order(-out$score), ]; rownames(out) <- NULL; out
 }
 
+# Dead animals inside the circle of one cluster `z`, on the same dates of every year. `value` is what find_clusters() compares:
+# scaled to this season's number of people in each local area.
+cluster_years <- function(d, people, window, z, cfg = CFG) {
+  w <- windows(window); d <- d[!d$obscured & !is.na(d$lat) & !is.na(d$area) & d$group != "other" & (if (z$unit %in% WHOLE_GROUPS) d$group else d$sci) == z$unit, ]
+  d <- d[111.195 * sqrt((d$lat - z$lat)^2 + ((d$lon - z$lon) * cos(z$lat * pi / 180))^2) <= z$km, ]; a <- match(d$area, cfg$areas$key)
+  E <- vapply(cfg$areas$key, function(k) vapply(w, function(v) effort_in(people, v, k), 1), numeric(length(w)))
+  data.frame(year = year_names(window), n = vapply(w, function(v) sum(in_window(d$date, v)), 0L), value = vapply(seq_along(w), function(i) { k <- in_window(d$date, w[[i]]); sum(E[1, a[k]] / E[i, a[k]]) }, 0))
+}
+
 # What a cluster is made of, and two warnings: does it rest on one person (it would not stand without
 # its busiest observer), and may it be one or a few animals that many people photographed (half of the
 # records may repeat someone else's)? Pairs by the same person do not count for the second warning,
-# because they mostly show different animals.
+# because they mostly show different animals. `main` is the most common species, with its subspecies.
 describe <- function(h, expected, p = CLUSTER) {
-  by <- sort(table(h$user), decreasing = TRUE); sp <- sort(table(h$sci), decreasing = TRUE); rep <- sum(!is.na(h$rep_of)); shared <- sum(h$rep_self %in% FALSE)
+  by <- sort(table(h$user), decreasing = TRUE); sp <- sort(table(if (is.null(h$species)) h$sci else ifelse(is.na(h$species), h$sci, h$species)), decreasing = TRUE); rep <- sum(!is.na(h$rep_of)); shared <- sum(h$rep_self %in% FALSE)
   busy <- as.integer(by[1]); left <- nrow(h) - busy; told <- if (is.null(h$told)) NA else suppressWarnings(max(h$told, na.rm = TRUE))
   d <- data.frame(group = names(sort(-table(h$group)))[1], area = names(sort(-table(h$area)))[1], people = length(by), days = length(unique(h$date)), from = min(h$date), to = max(h$date),
              busiest = busy, repeats = rep, told = if (is.finite(told)) told else NA, many = any(h$many), main = names(sp)[1], main_n = as.integer(sp[1]), kinds = length(sp),

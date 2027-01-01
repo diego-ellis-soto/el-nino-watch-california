@@ -54,8 +54,8 @@ fetch_region_polygons <- function(cfg = CFG) {
 }
 
 # Ocean pixels within `coast_km` of a region polygon, assigned by latitude band
-coast_pixels <- function(polys, sample_values, cfg = CFG) {
-  xy  <- terra::xyFromCell(crop_template(cfg), seq_along(sample_values))
+coast_pixels <- function(polys, sample_values, cfg = CFG, tpl = crop_template(cfg)) {
+  xy  <- terra::xyFromCell(tpl, seq_along(sample_values))
   sea <- which(!is.na(sample_values))
   pts <- sf::st_as_sf(data.frame(x = xy[sea, 1], y = xy[sea, 2]), coords = c("x", "y"), crs = 4326)
   near <- lengths(sf::st_is_within_distance(pts, sf::st_union(polys), cfg$coast_km * 1000)) > 0

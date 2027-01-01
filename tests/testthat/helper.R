@@ -1,5 +1,5 @@
 root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
-for (f in c("config", "inat", "sst", "signals", "refresh")) source(file.path(root, "R", paste0(f, ".R")))
+for (f in c("config", "inat", "sst", "signals", "refresh", "ranges", "nav")) source(file.path(root, "R", paste0(f, ".R")))
 
 W <- as.Date(c("2026-10-01", "2026-12-20"))
 # n records of one species, by `users` people, spread over the window `years_ago`

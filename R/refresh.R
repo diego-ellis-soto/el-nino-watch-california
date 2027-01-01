@@ -12,6 +12,19 @@ save_atomic <- function(x, path) {       # never leave a half-written file for t
 # Hours since the oldest of these files was made. Uploading or copying a file resets its date, so the times stored in the data (`built`) count too.
 data_age <- function(files, built = NULL) max(as.numeric(difftime(Sys.time(), c(file.mtime(files[file.exists(files)]), built), units = "hours")))
 
+# The sources of data, in the order in which they are updated: file, hours after which it is out of date, and the one-off file it needs
+SOURCES <- list(sst = list(file = "daily_sst.rds", hours = 6), heat = list(file = "heat.rds", hours = 6, needs = "heat_normal.rds"), chl = list(file = "chl.rds", hours = 24, needs = "history_chl.rds"),
+                upwell = list(file = "upwelling.rds", hours = 24), water = list(file = "water.rds", hours = 6), inat = list(file = "live_inat.rds", hours = 6), members = list(file = "members.rds", hours = 6), seen = list(file = "live_seen.rds", hours = 6))
+due_sources <- function(built = NULL, dir = "data") names(SOURCES)[vapply(names(SOURCES), function(s) { x <- SOURCES[[s]]; f <- data_file(x$file, dir)
+  (is.null(x$needs) || file.exists(data_file(x$needs, dir))) && (!file.exists(f) || data_age(f, built[[s]]) > x$hours) }, NA)]
+
+# Update one source. When it fails, its last good file stays and the others go on. status.rds keeps the time and result of each attempt, for the page.
+update_source <- function(name, dir = "data", run = function() switch(name, sst = refresh_sst(dir), heat = refresh_heat(dir), chl = refresh_chl(dir), upwell = refresh_upwell(dir),
+                          water = refresh_water(dir), inat = refresh_inat(dir), members = refresh_members(dir), seen = refresh_seen(dir), stop("there is no source called ", name))) {
+  problem <- tryCatch({ run(); NULL }, error = conditionMessage); if (!is.null(problem)) message(name, " failed: ", problem)
+  f <- data_file("status.rds", dir); s <- if (file.exists(f)) readRDS(f) else list(); s[[name]] <- list(tried = Sys.time(), ok = is.null(problem), problem = problem); save_atomic(s, f); is.null(problem)
+}
+
 build_history_inat <- function(dir = "data", cfg = CFG) {
   cut <- cfg$project_start - 1
   message("Dead records ", cfg$history_start, " to ", cut)
@@ -107,6 +120,9 @@ refresh_inat <- function(dir = "data", cfg = CFG) {
   message("Mexico look-ups: ", length(ask))
   if (length(ask)) mx <- rbind(mx, count_mexico(ask, cfg = cfg))
   unusual$from_south <- from_south(unusual, mx)
+  # Records from its whole range decide where there are enough of them (R/ranges.R)
+  tryCatch(update_ranges(unusual$sci, dir, cfg), error = function(e) message("Usual ranges: ", conditionMessage(e)))
+  rf <- data_file("ranges.rds", dir); if (file.exists(rf)) unusual$from_south <- known_south(unusual, readRDS(rf))
 
   # The actual records behind each unusual species
   ids <- unique(unusual$taxon_id); message(length(ids), " unusual species")

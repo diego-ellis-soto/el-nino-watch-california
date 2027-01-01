@@ -158,7 +158,7 @@ fetch_bloom <- function(old = NULL, cfg = CFG) {
   one <- function(day, ahead) {
     k <- match(paste(day, ahead), paste(old$days$date, old$days$ahead)); if (!is.na(k)) return(old$maps[, k])
     f <- tempfile(fileext = ".nc"); on.exit(unlink(f))
-    charm_get(sprintf("%s.nc?particulate_domoic%%5B(%sT12:00:00Z)%%5D%%5B(32):(42.09)%%5D%%5B(234):(243)%%5D", sprintf(CHARM, ahead), day), cfg, httr::write_disk(f))
+    charm_get(sprintf("%s.nc?particulate_domoic%%5B(%sT12:00:00Z)%%5D%%5B(32):(42.09)%%5D%%5B(234):(243)%%5D", sprintf(CHARM, ahead), day), cfg, httr::write_disk(f, overwrite = TRUE))
     r <- suppressWarnings(terra::rast(f)); e <- as.vector(terra::ext(r)); box <<- list(ext = unname(e - c(360, 360, 0, 0)), ncol = terra::ncol(r), nrow = terra::nrow(r))
     as.integer(round(100 * terra::values(r)[, 1]))
   }

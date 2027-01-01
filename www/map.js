@@ -5,6 +5,7 @@
   var waiting = null, show = null;
 
   window.seaMap = function (map, d) {
+    if (!map.getPane('sea')) map.createPane('sea').style.zIndex = 250;     // a map in a closed tab gets its parts later
     var flat = L.CRS.EPSG3857, img = null;
     function at(lat, lng) { return flat.latLngToPoint(L.latLng(lat, lng), 0); }
     var land = d.land.map(function (ring) { return ring.map(function (p) { return at(p[1], p[0]); }); });
@@ -46,20 +47,22 @@
     }
     if (waiting !== null) { show(waiting); waiting = null; }
 
-    // Dots grow a little as you zoom in, so they do not pile up along the whole coast
-    // A ring keeps its true size in kilometres, but never gets too small to see
+    trueSize(map);
+  };
+
+  // Dots grow a little as you zoom in, so they do not pile up along the whole coast.
+  // A ring keeps its true size in kilometres, but never gets too small to see.
+  window.trueSize = function (map) {
     function grow(l) {
       if (l instanceof L.CircleMarker && l.options.km) l.setRadius(Math.max(9, l.options.km * 1000 * Math.pow(2, map.getZoom() + 8) / (40075017 * Math.cos(l.getLatLng().lat * Math.PI / 180))));
       if (l instanceof L.CircleMarker && l.options.base) l.setRadius(l.options.base * Math.max(0.8, Math.min(1.7, 1 + (map.getZoom() - 7) * 0.15)));
     }
     map.on('layeradd', function (e) { grow(e.layer); });
     map.on('zoomend', function () { map.eachLayer(grow); });
-  };
-
-  // "Show on the map" in the list of clusters: R switches the tab and zooms, this scrolls to the map
-  window.seeCluster = function (i) {
-    Shiny.setInputValue('see_cluster', i, { priority: 'event' });
-    setTimeout(function () { var m = document.getElementById('map'); m.scrollIntoView({ block: 'center' }); m.focus({ preventScroll: true }); }, 500);
+    // A map in a closed tab has no size. It zooms to a place as soon as the tab is open.
+    var box = map.getContainer(), fit = map.fitBounds, later = null;
+    map.fitBounds = function (to, o) { later = box.offsetWidth ? null : [to, o]; if (later) return map; map.invalidateSize(); return fit.call(map, to, o); };
+    new ResizeObserver(function () { if (later) map.fitBounds(later[0], later[1]); }).observe(box);
   };
 
   // ---- Player. It moves the day slider from its first to its last day. Each day waits until the
@@ -127,6 +130,19 @@
   document.addEventListener('DOMContentLoaded', function () {
     if (window.Shiny) Shiny.addCustomMessageHandler('sea', function (m) { if (show) show(m); else waiting = m; });
   });
+})();
+
+// Data can arrive after their tab was left. A chart or map is then drawn without a size, and newer versions of Shiny do not always tell
+// it the size when the tab is opened again. So each one that comes back into view and does not fit is told here.
+(function () {
+  var width = new WeakMap(), back = new ResizeObserver(function (list) {
+    list.forEach(function (one) {
+      var x = one.target, w = x.offsetWidth, b = $(x).data('shiny-output-binding'), svg = x.querySelector('.main-svg');
+      if (w && width.get(x) === 0 && b && b.binding.resize && !(svg && Math.abs(svg.getBoundingClientRect().width - w) < 2)) b.binding.resize(x, w, x.offsetHeight);
+      width.set(x, w);
+    });
+  });
+  $(document).on('shiny:bound', function (e) { if (e.target.classList && e.target.classList.contains('html-widget-output')) back.observe(e.target); });
 })();
 
 // Drawings without words of their own: the symbols on the map (also listed below it and in the tabs) and plotly's off-screen ruler. Screen readers skip them.

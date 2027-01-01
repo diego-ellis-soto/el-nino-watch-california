@@ -42,6 +42,7 @@ CFG <- list(
   bbox       = c(xmin = -126, ymin = 32, xmax = -116.9, ymax = 42.1),
   coast_km   = 50,           # "coastal water" = ocean pixels this close to the region polygons
   map_days   = 90L,
+  heat_map_days = 200L,      # days of heatwave durations kept for the map
   cpc_weekly = "https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for",
 
   # Spike rule (see R/signals.R) ----------------------------------------------

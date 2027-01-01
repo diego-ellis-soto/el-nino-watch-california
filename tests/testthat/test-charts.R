@@ -35,3 +35,16 @@ test_that("a narrow chart keeps at least a fifth of its width for the data", {
 test_that("charts without labels keep their range", {
   expect_equal(label_room(c(1, 2), c("", ""), c(0, 100), "x", 900), c(0, 100))
 })
+test_that("the chart of the years names the expected value above the bars, and this season is a whole number", {
+  y <- data.frame(year = 2026:2022, now = c(TRUE, rep(FALSE, 4)), value = c(18, 0, 0, 0, 0)); p <- plotly_build(chart_years(y, 0, function(k, ...) k))$x
+  named <- Filter(function(d) isTRUE(d$showlegend), p$data); expect_length(named, 1); expect_equal(named[[1]]$name, "expected: 0.0"); expect_true(p$layout$showlegend); expect_length(p$layout$annotations, 0)
+  bars <- Filter(function(d) d$type == "bar", p$data)[[1]]; expect_equal(as.character(bars$text), c("0.0", "0.0", "0.0", "0.0", "18"))
+})
+test_that("the range chart shows a dot for each species, and a diamond only where there is an IUCN map", {
+  d <- data.frame(label = c("Slug", "Fish", "Shark"), q25 = c(10, 5, 20), q50 = c(18, 15, 28), q75 = c(24, 22, 33), top = c(33, 34.4, 36.6), map_north = c(NA, 24.9, 38), tag = c("1,670 km north", "2,160 km north", "960 km north"))
+  for (width in c(340, 1100)) for (some in list(1:3, 1, 2)) {      # with and without a map, and all together
+    x <- d[some, ]; p <- plotly_build(chart_ranges(x, function(k, ...) k, width))$x$data; at <- function(name) { k <- Filter(function(i) identical(i$name, name) && identical(i$mode, "markers"), p); if (length(k)) { o <- order(as.character(k[[1]]$y)); list(x = as.numeric(k[[1]]$x)[o], y = sort(as.character(k[[1]]$y)), text = as.character(k[[1]]$text)[o]) } }
+    o <- order(x$label); expect_equal(at("rr_dot")$x, x$top[o]); expect_equal(at("rr_dot")$y, x$label[o]); expect_true(all(mapply(grepl, x$label[o], at("rr_dot")$text)))
+    m <- x[!is.na(x$map_north), ]; m <- m[order(m$label), ]; expect_equal(at("rr_edge")$x %||% numeric(), m$map_north); expect_equal(at("rr_edge")$y %||% character(), m$label); if (nrow(m)) expect_true(all(mapply(grepl, m$label, at("rr_edge")$text)))
+  }
+})
