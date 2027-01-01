@@ -10,6 +10,8 @@ ROUTES <- list(
   heat     = list(tab = "ocean",  at = "p_heat"),
   chl      = list(tab = "ocean",  at = "p_chl"),
   upwell   = list(tab = "ocean",  at = "p_upwell"),
+  months   = list(tab = "ocean",  at = "p_months"),
+  rain     = list(tab = "ocean",  at = "p_rain"),
   nino     = list(tab = "ocean",  at = "p_nino"),
   deaths   = list(tab = "dead",   at = "p_clusters"),
   often    = list(tab = "dead",   at = "p_species", set = list(sp_show = "often")),

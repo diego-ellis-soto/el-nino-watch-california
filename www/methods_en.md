@@ -151,6 +151,24 @@ What to know about them:
 - **Normal** is the middle value of the same 30 days of 1988–2025. The grey range holds 8 in 10 of those years.
 - **Two to three weeks behind.** The author updates the files about once a month.
 
+## Rain
+
+Rain that falls on land ends up in the sea. Rivers and storm drains carry it there, with mud and bacteria. The numbers are NOAA's [monthly record for each county](https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/county/time-series) (nClimDiv), used here from 1950 on.
+
+- **Which land counts.** Each place uses the counties on its shore, averaged by area, with their hills and inland valleys. The whole coast is the 15 counties on the ocean, from Del Norte to San Diego. Monterey County belongs to two local areas: Monterey Bay, and Big Sur and San Luis Obispo.
+- **Normal** is the average of the same month in 1991–2020.
+- **Only finished months.** NOAA adds each month around the 10th of the next one. Its daily numbers come sooner, but for 1 to 27 December 2026 they were about a fifth too low when we compared them with the rain maps of the [PRISM group](https://prism.oregonstate.edu/). So they are not used here.
+- **How well it agrees.** From month to month this record and PRISM rise and fall together (correlation 0.98), but this one is about 10% lower. That hardly changes the comparison with normal, because normal comes from the same record.
+- **El Niño does not always bring rain.** In southern California, December to March brought 220% of normal rain in the El Niño winter of 1997–98, but only 64% in that of 2015–16.
+
+## Month by month: water and rain
+
+These charts show how far each month was from normal, for the water since 1985 and for rain since 1950. The water values are NOAA's monthly averages of the temperature described above.
+
+- **Bars or calendar.** In the calendar each square is a month and each column is a year. The water has the same colours in both, from dark blue over light grey to dark red. They end at 3 °C from normal. Rain has green and brown bars, and the colours of its calendar end at a round amount that at least 95 in 100 months of that place stay within. Months beyond the end get the darkest colour. Point at a month or open the table for the exact number.
+- **12-month average.** The black line averages the 12 months around each month, so that the seasons cancel out. This is why it ends half a year before the newest month.
+- **El Niño and La Niña.** The strips mark the times when NOAA's [RONI index](https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/) was 0.5 °C or more from normal for at least five three-month seasons in a row. The index compares the central Pacific with the whole tropical ocean, so long-term warming alone does not count as El Niño. It is ready a month later than the rest. Our strips agree with NOAA's own table in 921 of 922 months (1 January 2027).
+
 ## Environmental context
 
 The details of each cluster and unusual sighting show the sea on that day and in the 7 and 30 days up to it. Nothing later than the record is used. A cluster has this for its first and its latest record.
@@ -201,9 +219,11 @@ Counties test beaches for bacteria that come with sewage and runoff. A test coun
 | Chlorophyll-a | NOAA CoastWatch, VIIRS on Suomi NPP and NOAA-20 | mg/m³, 4 km, 7 days | Same weeks of 2012–2025 |
 | Rising water (CUTI) | Jacox and others 2018 | m²/s, 1° of latitude, each day | Same 30 days of 1988–2025 |
 | Nitrate it brings (BEUTI) | Jacox and others 2018 | mmol/m/s, 1° of latitude, each day | Same 30 days of 1988–2025 |
+| Rain | NOAA, nClimDiv by county | mm, 15 counties, each month | Same month of 1991–2020 |
 | Niño 3.4 | NOAA Climate Prediction Center | °C, each week | 1991–2020 |
+| El Niño and La Niña periods (RONI) | NOAA Climate Prediction Center | °C, every three months | 1991–2020 |
 | Toxic algae at piers | CalHABMAP and SCCOOS | Cells per litre and ng/mL, about each week | 10,000 cells per litre, 0.5 ng/mL |
 | Bloom model | NOAA CoastWatch, C-HARM 4 | Chance in %, 3 km, each day | Experimental, see above |
 | Beach bacteria | State Water Board, Santa Cruz County | Bacteria per 100 mL | California's single-sample limits |
 
-iNaturalist, observers and identifiers (photos keep their own licences). NOAA Coral Reef Watch v3.1. NOAA Climate Prediction Center. [NOAA CoastWatch](https://coastwatch.noaa.gov/cwn/products/noaa-viirs-chlorophyll-concentration.html). [Coastal upwelling indices](https://mjacox.com/upwelling-indices/) by Michael Jacox and others. Ocean Biodiversity Information System ([OBIS](https://obis.org)). [GBIF.org](https://www.gbif.org). World Register of Marine Species ([WoRMS](https://www.marinespecies.org)). IUCN 2025, [The IUCN Red List of Threatened Species](https://www.iucnredlist.org), version 2025-2, for non-commercial use only, read on 31 December 2026 from the [public copy](https://s3-west.nrp-nautilus.io/public-iucn/iucn-ranges-2025/README.md) of the Boettiger Lab, UC Berkeley. [CalHABMAP](https://calhabmap.org) through the Southern California Coastal Ocean Observing System. [C-HARM](https://coastwatch.pfeg.noaa.gov/erddap/griddap/wvcharmV4_0day.html), NOAA CoastWatch. Beach tests: [California State Water Resources Control Board](https://data.ca.gov/dataset/surface-water-fecal-indicator-bacteria-results) and County of Santa Cruz Environmental Health. Marine protected areas and regions are from the CalCoast apps. Shoreline: U.S. Census Bureau and Natural Earth. Map backgrounds: Esri, National Geographic and their partners. Mortality method: Ellis-Soto and others, *[Global monitoring of wildlife mortality through participatory science in near-real time](https://doi.org/10.1002/fee.70087)*, Frontiers in Ecology and the Environment, 2026.
+iNaturalist, observers and identifiers (photos keep their own licences). NOAA Coral Reef Watch v3.1. NOAA Climate Prediction Center. NOAA National Centers for Environmental Information, [Climate at a Glance: County Time Series](https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/county/time-series). [NOAA CoastWatch](https://coastwatch.noaa.gov/cwn/products/noaa-viirs-chlorophyll-concentration.html). [Coastal upwelling indices](https://mjacox.com/upwelling-indices/) by Michael Jacox and others. Ocean Biodiversity Information System ([OBIS](https://obis.org)). [GBIF.org](https://www.gbif.org). World Register of Marine Species ([WoRMS](https://www.marinespecies.org)). IUCN 2025, [The IUCN Red List of Threatened Species](https://www.iucnredlist.org), version 2025-2, for non-commercial use only, read on 31 December 2026 from the [public copy](https://s3-west.nrp-nautilus.io/public-iucn/iucn-ranges-2025/README.md) of the Boettiger Lab, UC Berkeley. [CalHABMAP](https://calhabmap.org) through the Southern California Coastal Ocean Observing System. [C-HARM](https://coastwatch.pfeg.noaa.gov/erddap/griddap/wvcharmV4_0day.html), NOAA CoastWatch. Beach tests: [California State Water Resources Control Board](https://data.ca.gov/dataset/surface-water-fecal-indicator-bacteria-results) and County of Santa Cruz Environmental Health. Marine protected areas and regions are from the CalCoast apps. Shoreline: U.S. Census Bureau and Natural Earth. Map backgrounds: Esri, National Geographic and their partners. Mortality method: Ellis-Soto and others, *[Global monitoring of wildlife mortality through participatory science in near-real time](https://doi.org/10.1002/fee.70087)*, Frontiers in Ecology and the Environment, 2026.

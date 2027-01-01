@@ -10,7 +10,7 @@ suppressPackageStartupMessages({
 })
 # Spanish text and names like "Niño" need UTF-8, which some servers do not set
 if (!isTRUE(l10n_info()[["UTF-8"]])) for (l in c("C.UTF-8", "en_US.UTF-8")) if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", l)))) break
-for (f in c("config", "inat", "sst", "signals", "clusters", "refresh", "water", "heat", "chlorophyll", "upwelling", "ranges", "context", "i18n", "charts", "map", "nav")) source(file.path("R", paste0(f, ".R")), encoding = "UTF-8")
+for (f in c("config", "inat", "sst", "signals", "clusters", "refresh", "water", "heat", "chlorophyll", "upwelling", "rain", "ranges", "context", "i18n", "charts", "map", "nav")) source(file.path("R", paste0(f, ".R")), encoding = "UTF-8")
 
 TZ <- "America/Los_Angeles"   # servers run in UTC; dates here are California dates
 PLACES <- readRDS("data/places.rds"); LAND <- rings(PLACES$land)
@@ -68,20 +68,20 @@ load_all <- function() {
   by_area <- as_reports(by_area); by_area$life <- if (is.null(kinds)) life_of(by_area$ancestors) else ifelse(is.na(species_name(by_area$sci, by_area$rank)), life_of_wider(by_area$taxon_id, by_area$ancestors, kinds), life_of(by_area$ancestors))
   # The ocean indicators. Each stands alone: when a file is missing, only its own part of the page says so.
   get <- function(name) { f <- file.path("data", name); if (file.exists(f)) tryCatch(readRDS(f), error = function(e) { message(name, " cannot be read: ", conditionMessage(e)); NULL }) }
-  normal <- get("heat_normal.rds"); heat <- if (!is.null(normal)) get("heat.rds"); chl_history <- get("history_chl.rds"); chl <- if (!is.null(chl_history)) get("chl.rds"); upwell <- get("upwelling.rds")
+  normal <- get("heat_normal.rds"); heat <- if (!is.null(normal)) get("heat.rds"); chl_history <- get("history_chl.rds"); chl <- if (!is.null(chl_history)) get("chl.rds"); upwell <- get("upwelling.rds"); rain <- get("rain.rds")
   ranges <- get("ranges.rds"); edges <- get("range_edges.rds"); li$unusual$from_south <- known_south(li$unusual, ranges)
-  STATE$built <- list(sst = ds$built, water = water$built, inat = li$built, seen = if (!is.null(kinds)) lv$built, heat = heat$built, chl = chl$built, upwell = upwell$built)
+  STATE$built <- list(sst = ds$built, water = water$built, inat = li$built, seen = if (!is.null(kinds)) lv$built, heat = heat$built, chl = chl$built, upwell = upwell$built, rain = rain$built)
   list(dead = dead, carcass = carcass, seen = seen, seen_done = seen_done, seen_time = lv$built, kinds = kinds, peers = peers, new = new, loose = loose, every = every, reports = as_reports(all_dead), effort = rbind(hi$people, li$people),
        reports_area = by_area, members = if (file.exists(MEMBERS_FILE)) readRDS(MEMBERS_FILE), effort_area = rbind(hi$people_areas, li$people_areas), water = water,
        unusual = seen_where(li$unusual, li$unusual_obs, li$north), uobs = finish(li$unusual_obs), north = li$north, ranges = ranges, edges = edges, gbif = li$gbif, es = es,
-       sst = ds$means, sst_time = ds$built, maps = ds$maps, enso = ds$enso, monthly = hs$ssta, px = hs$px,
-       heat = heat, normal = normal, chl = chl, chl_history = chl_history, upwell = upwell, status = get("status.rds"),
+       sst = ds$means, sst_time = ds$built, maps = ds$maps, enso = ds$enso, monthly = hs$ssta, monthly_sst = hs$sst, px = hs$px,
+       heat = heat, normal = normal, chl = chl, chl_history = chl_history, upwell = upwell, rain = rain, status = get("status.rds"),
        inat_time = li$built, ocean_date = max(ds$means$date))
 }
 
 FILES <- c("data/live_inat.rds", "data/daily_sst.rds"); WATER_FILE <- "data/water.rds"
 SEEN_FILES <- c("data/history_seen.rds", "data/live_seen.rds"); MEMBERS_FILE <- "data/members.rds"
-OCEAN_FILES <- file.path("data", c("heat_normal.rds", "heat.rds", "history_chl.rds", "chl.rds", "upwelling.rds", "status.rds"))
+OCEAN_FILES <- file.path("data", c("heat_normal.rds", "heat.rds", "history_chl.rds", "chl.rds", "upwelling.rds", "rain.rds", "status.rds"))
 STATE <- new.env()
 
 # Clusters for one period, kept until the records change
@@ -156,11 +156,19 @@ place_choices <- function(L) {
 go_link <- function(to, text, arg = NULL, class = "linkish") tags$button(type = "button", class = class, `data-go` = to, `data-arg` = arg, text)
 as_table <- function(id, L) tags$details(class = "tbl", tags$summary(L("as_table")), div(class = "scroll", uiOutput(id)))
 
-# The tab Ocean: here first (water, heatwaves, chlorophyll, upwelling), then the tropical Pacific. `chart` and `pick` are the helpers of ui().
+# One thing month by month over decades, see chart_history(). `id` starts the names of its menus and charts: "temp" or "rain"
+history_parts <- function(id, name, form, years, L, chart, pick) tagList(
+  div(class = "part-top", tags$h3(class = "part", L("hs_every")), div(class = "tools", pick(paste0(id, "_form"), "hs_form", c("bars", "calendar"), c("hs_bars", "hs_calendar"), form), pick(paste0(id, "_years"), "hs_years", c("0", "10", "3"), c("hs_0", "hs_10", "hs_3"), years))),
+  p(class = "sub", L(paste0("hs_", id))), chart(paste0(id, "_all"), paste0(name, ". ", L("hs_every")), HISTORY$all), uiOutput(paste0(id, "_key")),
+  div(class = "part-top", tags$h3(class = "part", L("hs_same")), pick(paste0(id, "_month"), "c_month", character(), character())), chart(paste0(id, "_same"), paste0(name, ". ", L("hs_same")), HISTORY$same), as_table(paste0(id, "_tbl"), L))
+
+# The tab Ocean: here first (water, rain, heatwaves, chlorophyll, upwelling), then the tropical Pacific. `chart` and `pick` are the helpers of ui().
 ocean_page <- function(L, chart, pick) tagList(
-  tags$nav(class = "jump", `aria-label` = L("on_page"), Map(function(to, key) go_link(to, L(key)), c("water", "heat", "chl", "upwell", "nino"), c("jp_water", "t_heat", "t_chl", "t_upwell", "jp_nino"))),
+  tags$nav(class = "jump", `aria-label` = L("on_page"), Map(function(to, key) go_link(to, L(key)), c("water", "months", "rain", "heat", "chl", "upwell", "nino"), c("jp_water", "jp_months", "jp_rain", "t_heat", "t_chl", "t_upwell", "jp_nino"))),
   panel(L("oc_title"), id = "p_water", sub = L("oc_sub"), uiOutput("ssta_text"), chart("ssta", L("oc_title"), 360), as_table("ssta_tbl", L),
     tags$h3(class = "part", L("en_title")), p(class = "sub", L("en_sub")), chart("events", L("en_title"), 380), as_table("events_tbl", L)),
+  panel(L("hs_title"), id = "p_months", sub = L("hs_sub"), uiOutput("temp_text"), history_parts("temp", L("hs_title"), "calendar", "0", L, chart, pick)),
+  panel(L("rn_title"), id = "p_rain", sub = L("rn_sub"), uiOutput("rain_text"), history_parts("rain", L("rn_title"), "bars", "10", L, chart, pick)),
   panel(L("ht_title"), id = "p_heat", sub = L("ht_sub"), tools = go_link("layer", L("cl_map"), "heat", "btn btn-default"), uiOutput("heat_text"),
     tags$h3(class = "part", L("ht_part1")), p(class = "sub", L("ht_part1_sub")), chart("heat_share", L("ht_part1"), 320), as_table("heat_share_tbl", L),
     div(class = "part-top", tags$h3(class = "part", L("ht_part2")), pick("heat_spot", "ht_spots", character(), character())), p(class = "sub", L("ht_part2_sub")),
@@ -302,7 +310,7 @@ server <- function(input, output, session) {
   animals <- reactive({ d <- dead(); d[d$group != "other", ] })
   count_dead <- function(s) { n <- table(animals()$species); as.integer(n[match(s, names(n))]) }                 # every dead animal of a species, not only reports
 
-  with_county <- function(p) ifelse(p %in% PLACES$county$name, L("county", p), p)
+  with_county <- function(p) ifelse(p %in% PLACES$county$name, L("county", county_name(p, lang)), p)
   # Clusters of dead animals in the chosen place, with what to call them
   clusters <- reactive({
     z <- clusters_in(window(), DATA()); if (is.null(z)) return(NULL)

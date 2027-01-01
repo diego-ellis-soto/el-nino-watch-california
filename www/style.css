@@ -35,7 +35,7 @@ header.top { background: var(--sea); color: #fff; padding: 0 var(--gut) 28px; }
 .stripes { margin: 0; display: flex; flex-direction: column; min-width: 0; min-height: 132px; font-size: .88rem; }
 .stripes figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 20px; font-weight: 600; margin: 0 0 8px; }
 .stripes .scale { display: inline-flex; align-items: center; gap: 7px; font-weight: 400; color: var(--sea-ink); font-variant-numeric: tabular-nums; }
-.stripes .scale i { width: 76px; height: 9px; border-radius: 2px; }
+.stripes .scale i { width: 76px; height: 9px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .55); }      /* its dark blue end is close to the colour behind it */
 .stripes .bars { flex: 1; min-height: 68px; display: flex; border-radius: 4px; overflow: hidden; }
 .stripes .bars i { flex: 1; } .stripes .bars i:hover { box-shadow: inset 0 0 0 2px #fff; }
 .stripes .ticks { position: relative; height: 1.4em; margin-top: 5px; color: var(--sea-ink); } .stripes .ticks span { position: absolute; top: 0; white-space: nowrap; }
@@ -60,7 +60,7 @@ header.top .form-select { border-color: #fff; font-size: .94rem; min-width: 0; p
 
 /* ---- Key figures: one panel, three rows (ocean, deaths, living). Each is a button that leads to its evidence. The lines between are the gaps */
 .tiles { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
-.tiles > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; } .tiles > div:first-child { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tiles > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; }
 .tile { position: relative; display: flex; flex-direction: column; text-align: left; border: 0; border-radius: 0; background: var(--card); color: inherit; font: inherit; padding: 16px 20px 18px 22px; cursor: pointer; }
 .tile:hover { background: #f2f6fa; } .tile:hover .lab { text-decoration: underline; text-underline-offset: 3px; } body .tile:focus-visible { outline-offset: -3px; z-index: 1; }
 .tile::after { content: ""; position: absolute; right: 16px; top: 24px; width: 8px; height: 8px; border: solid var(--accent); border-width: 2px 2px 0 0; transform: rotate(45deg); }      /* the cue that it leads somewhere */
@@ -181,6 +181,10 @@ input[type="checkbox"] { border-color: var(--field) !important; } input[type="ch
 .sp .credit { font-size: .8rem; color: var(--ink-2); margin-top: auto; padding-top: 10px; }
 
 /* ---- Tables */
+/* ---- What the lines, strips and colours of the charts month by month mean */
+.history-key { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 20px; margin: 8px 0 20px 52px; color: var(--ink-2); font-size: .92rem; } .history-key span { display: inline-flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
+.history-key i { flex: none; width: 18px; height: 6px; } .history-key .mean { height: 2px; background: var(--ink); } .history-key .ramp { width: 130px; height: 11px; border-radius: 2px; }
+.part-top .tools { margin: 0; } .part-top .tools select { min-width: 170px; }
 details.tbl { margin-top: 10px; } details.tbl summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 6px 0; }
 .scroll { overflow-x: auto; }
 table.plain { border-collapse: collapse; font-size: .95rem; width: 100%; font-variant-numeric: tabular-nums; }
@@ -218,12 +222,14 @@ table.dataTable { --bs-table-striped-bg: rgba(11, 42, 69, .035); --bs-table-hove
   .intro h1 { font-size: 1.85rem; }
   .two, .pair, .doc { grid-template-columns: minmax(0, 1fr); } .toc { display: none; }
 }
-@media (min-width: 801px) and (max-width: 1080px) { .tiles > div:first-child { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tiles > div:first-child .tile { grid-column: span 2; } .tiles > div:first-child .tile:nth-child(n+4) { grid-column: span 3; } }
-@media (max-width: 800px) { .tiles > div, .tiles > div:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tiles .tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 1300px) { .tiles > div:first-child { grid-template-columns: repeat(6, minmax(0, 1fr)); } }      /* six boxes for the ocean: one row, or two rows of three */
+@media (max-width: 800px) { .tiles > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tiles .tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media (max-width: 640px) {      /* the header in one column */
   .head { grid-template: "intro" auto "stripes" auto "filters" auto / minmax(0, 1fr); gap: 14px; } .stripes { min-height: 96px; } .stripes .bars { min-height: 46px; }
   .filters { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; } header.top .form-select { font-size: 16px; padding: 7px 26px 7px 9px; } .filters .form-group { display: contents; } .filters label.control-label { margin: 0; }      /* each label beside its menu */
-  #map { height: 520px !important; } #dead_map { height: 440px !important; } }
+  #map { height: 520px !important; } #dead_map { height: 440px !important; }
+  .part-top .tools { width: 100%; flex-wrap: nowrap; gap: 10px; } .part-top .tools .form-group { flex: 1 1 0; min-width: 0; } .part-top .tools select { width: 100%; min-width: 0; padding-right: 24px; background-position: right 8px center; }      /* two menus side by side */
+  .part-top + .sub { margin-top: 8px; } .history-key { margin-left: 0; } }
 @media (max-width: 480px) {
   :root { --gut: 14px; }
   .tab-content { padding-top: 16px; } .bar { font-size: .82rem; line-height: 1.35; } .head { padding-top: 4px; } .stripes { min-height: 88px; } .stripes .scale { display: none; }      /* the map below shows the scale */

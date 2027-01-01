@@ -3,22 +3,26 @@
 ocean_key <- reactive(region() %||% "coast")
 here_name <- function() L(ocean_key())
 # "Data to 29 Dec 2026", and a warning when the last update failed: then the last good data stay on the page
-source_note <- function(what, to, url) { s <- DATA()$status[[what]]
-  p(class = "sub small", L("data_to", fmt_date(to, lang, TRUE)), if (!is.null(s) && !s$ok) tags$b(L("src_failed", format(s$tried, "%Y-%m-%d %H:%M", tz = TZ))), tags$a(href = url, target = "_blank", rel = "noopener", L("src_link"))) }
+source_note <- function(what, to, url, ...) { s <- DATA()$status[[what]]
+  p(class = "sub small", ..., L("data_to", fmt_date(to, lang, TRUE)), if (!is.null(s) && !s$ok) tags$b(L("src_failed", format(s$tried, "%Y-%m-%d %H:%M", tz = TZ))), tags$a(href = url, target = "_blank", rel = "noopener", L("src_link"))) }
 missing_data <- function(what) { s <- DATA()$status[[what]]; p(class = "empty", L("src_none"), if (!is.null(s)) L("src_tried", format(s$tried, "%Y-%m-%d %H:%M", tz = TZ))) }
 has <- function(what) !is.null(DATA()[[what]])
 pct <- function(x) paste0(num(100 * x), "%"); span_of <- function(a, b) if (format(a, "%m") == format(b, "%m")) paste0(as.POSIXlt(a)$mday, "\u2013", fmt_date(b, lang)) else paste0(fmt_date(a, lang), "\u2013", fmt_date(b, lang))
 
-# ---- The three summaries on the first page
+# ---- The summaries on the first page
 heat_now <- reactive({ s <- DATA()$heat$share; if (is.null(s)) return(NULL); s <- s[s$region == ocean_key() & s$cells > 0, ]; s[which.max(as.numeric(s$date)), ] })
 chl_place <- reactive({ d <- DATA()$chl$places; if (!is.null(d)) d[d$region == ocean_key(), ] })
 chl_now <- reactive({ d <- chl_place(); d <- d[!is.na(d$change), ]; if (NROW(d)) d[which.max(as.numeric(d$to)), ] })
 upwell_now <- reactive({ u <- DATA()$upwell; if (is.null(u)) return(NULL); lapply(u[c("cuti", "beuti")], function(m) tail(upwell_series(m, ocean_key(), max(as.Date(rownames(m))) - 1), 1)) })
+rain_now <- reactive({ r <- DATA()$rain; if (!is.null(r)) { d <- rain_at(r, ocean_key()); tail(d[!is.na(d$diff), ], 1) } })
+rain_share <- function(d) if (d$normal >= 5) pct(d$value / d$normal)      # in a dry month, a part of almost nothing says nothing
 ocean_tiles <- function(tile) {
-  none <- function(go, lab) tile(go, L(lab), "\u2013", L("t_nodata")); h <- heat_now(); k <- chl_now(); u <- upwell_now()
+  none <- function(go, lab) tile(go, L(lab), "\u2013", L("t_nodata")); h <- heat_now(); k <- chl_now(); u <- upwell_now(); r <- rain_now()
   tagList(if (is.null(h)) none("heat", "t_heat") else tile("heat", L("t_heat"), pct(h$share), if (h$share > 0) L("t_heat_note", fmt_date(h$date, lang), num(h$typical)) else L("t_heat_zero", fmt_date(h$date, lang))),
     if (is.null(k)) (if (has("chl")) tile("chl", L("t_chl"), "\u2013", L("t_chl_cloud")) else none("chl", "t_chl")) else tile("chl", L("t_chl"), tagList(times_text(from_log(k$change)), span(class = "unit", L("t_usual"))), L("t_chl_note", span_of(k$from, k$to), pct(k$seen))),
-    if (is.null(u)) none("upwell", "t_upwell") else tile("upwell", L("t_upwell"), tagList(plus0(u$beuti$now), span(class = "unit", "mmol/m/s")), L("t_upwell_note", plus0(u$beuti$mid), fmt_date(u$beuti$date, lang))))
+    if (is.null(u)) none("upwell", "t_upwell") else tile("upwell", L("t_upwell"), tagList(plus0(u$beuti$now), span(class = "unit", "mmol/m/s")), L("t_upwell_note", plus0(u$beuti$mid), fmt_date(u$beuti$date, lang))),
+    if (is.null(r)) none("rain", "t_rain") else if (is.null(rain_share(r))) tile("rain", L("t_rain"), tagList(num(r$value), span(class = "unit", "mm")), L("t_rain_dry", month_year(r$month, lang), num(r$normal)))
+      else tile("rain", L("t_rain"), rain_share(r), L("t_rain_note", month_year(r$month, lang), num(r$value), num(r$normal))))
 }
 plus0 <- function(x, d = 1) sub("-", "\u2212", num(round(x, d) + 0, d), fixed = TRUE)      # no "-0.0"
 
@@ -30,6 +34,37 @@ wide_ssta <- function(s) { days <- sort(unique(s$date), decreasing = TRUE); days
   ks <- intersect(c("coast", CFG$regions$key, CFG$areas$key), s$region); out <- data.frame(fmt_date(days, lang, TRUE))
   for (k in ks) out[[k]] <- signed(s$value[s$region == k][match(days, s$date[s$region == k])]); setNames(out, c(L("c_date"), reg(ks))) }
 output$ssta_tbl <- renderUI({ w <- wide_ssta(ssta()); plain_table(w, 2:ncol(w)) })
+
+# ---- Month by month over decades: the water since 1985 and rain since 1950, drawn alike
+month_end <- function(m) seq(m, by = "month", length.out = 2)[2] - 1
+temp_months <- reactive({ D <- DATA(); a <- D$monthly[D$monthly$region == ocean_key(), ]; a <- a[order(a$date), ]; v <- D$monthly_sst[D$monthly_sst$region == ocean_key(), ]; v <- v$value[match(a$date, v$date)]; data.frame(month = a$date, value = v, normal = v - a$value, diff = a$value) })
+rain_months <- reactive({ r <- DATA()$rain; validate(need(r, L("src_none"))); rain_at(r, ocean_key()) })
+periods <- reactive(enso_periods(DATA()$rain$roni))
+# The month menus open at the newest month and keep what the visitor picks
+month_menu <- function(id, d) { now <- isolate(input[[id]]); updateSelectInput(session, id, choices = setNames(1:12, if (lang == "es") MONTHS_LONG_ES else month.name), selected = if (isTRUE(now %in% 1:12)) now else as.POSIXlt(max(d$month[!is.na(d$diff)]))$mon + 1) }
+observe(month_menu("temp_month", temp_months())); observe(month_menu("rain_month", rain_months()))
+# The newest month among the same months of all years
+ranked <- function(d, up, down) { d <- d[!is.na(d$diff), ]; now <- tail(d, 1); old <- head(d$value[as.POSIXlt(d$month)$mon == as.POSIXlt(now$month)$mon], -1); above <- sum(old < now$value); below <- sum(old > now$value); k <- max(above, below)
+  L(if (above >= below) up else down, if (k == length(old)) L("hs_all", k) else L("hs_some", k, length(old))) }
+history_key <- function(d, look, form) { end <- scale_end(d$diff, look); round_look <- list(digits = if (end == round(end)) 0 else 1); mark <- function(col, text) span(tags$i(class = "strip", style = paste0("background:", col)), text)
+  div(class = "history-key", if (!isTRUE(form == "calendar")) span(tags$i(class = "mean"), L("hs_mean")),
+    if (isTRUE(form == "calendar") || is.null(look$up)) span(paste0("\u2264 ", from_normal(-end, round_look)), tags$i(class = "ramp", style = sprintf("background:linear-gradient(to right,%s)", paste(look$ramp, collapse = ","))), paste0("\u2265 ", from_normal(end, round_look), " ", look$unit)),
+    if (nrow(periods())) tagList(mark(NINO_COL, "El Niño"), mark(NINA_COL, "La Niña"), tags$a(href = RAIN$index, target = "_blank", rel = "noopener", L("hs_index")))) }
+# A row for each year, a column for each month
+history_table <- function(d, look) { y <- as.integer(format(d$month, "%Y")); rows <- max(y):min(y); w <- matrix("", length(rows), 12); w[cbind(match(y, rows), as.POSIXlt(d$month)$mon + 1)] <- from_normal(d$diff, look); plain_table(setNames(data.frame(rows, w), c(L("c_year"), if (lang == "es") MONTHS_ES else month.abb)), 2:13) }
+output$temp_text <- renderUI({ x <- tail(temp_months(), 1); tagList(p(tags$b(L("oc_line", here_name(), month_year(x$month, lang), signed(x$diff))), ranked(temp_months(), "hs_warmer", "hs_cooler")), source_note("sst", month_end(x$month), "https://coralreefwatch.noaa.gov/product/5km/index_5km_ssta.php")) })
+output$temp_all <- renderPlotly(chart_history(temp_months(), periods(), L, lang, wide("temp_all"), LOOK$temp, req(input$temp_form), as.integer(input$temp_years)))
+output$temp_key <- renderUI(history_key(temp_months(), LOOK$temp, input$temp_form))
+output$temp_same <- renderPlotly(chart_same(temp_months(), periods(), as.integer(req(input$temp_month)), L, lang, wide("temp_same"), LOOK$temp))
+output$temp_tbl <- renderUI(history_table(temp_months(), LOOK$temp))
+output$rain_text <- renderUI({
+  x <- rain_now(); if (is.null(x)) return(missing_data("rain")); k <- counties_of(ocean_key()); part <- rain_share(x); mm <- num(x$value); inches <- num(x$value / 25.4, 1); when <- month_year(x$month, lang)
+  tagList(p(tags$b(if (is.null(part)) L("rn_line_dry", here_name(), when, mm, inches, num(x$normal)) else L("rn_line", here_name(), when, mm, inches, part, num(x$normal))), ranked(rain_months(), "hs_wetter", "hs_drier")),
+    source_note("rain", month_end(x$month), RAIN$page, if (length(k) == nrow(COUNTIES)) L("rn_all") else L(if (length(k) > 1) "rn_some" else "rn_one", paste(county_name(COUNTIES$name[COUNTIES$id %in% k], lang), collapse = ", ")), L("rn_next"))) })
+output$rain_all <- renderPlotly(chart_history(rain_months(), periods(), L, lang, wide("rain_all"), LOOK$rain, req(input$rain_form), as.integer(input$rain_years)))
+output$rain_key <- renderUI({ req(has("rain")); history_key(rain_months(), LOOK$rain, input$rain_form) })
+output$rain_same <- renderPlotly(chart_same(rain_months(), periods(), as.integer(req(input$rain_month)), L, lang, wide("rain_same"), LOOK$rain))
+output$rain_tbl <- renderUI(history_table(rain_months(), LOOK$rain))
 
 # ---- Marine heatwaves
 cat_name <- function(k) vapply(k, function(i) L(paste0("cat", i)), "", USE.NAMES = FALSE)

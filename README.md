@@ -10,7 +10,7 @@ pinned: false
 
 # El Niño Watch dashboard: California coast
 
-Prototype for Task 2 of the OPC / California Academy of Sciences agreement (December 2026): dead, displaced and unusual marine life reported on iNaturalist, next to daily sea surface temperature, marine heatwaves, chlorophyll, upwelling, toxic algae samples and beach bacteria tests. By region or local area, in English and Spanish. Every number on the first page is a button that opens the evidence behind it.
+Prototype for Task 2 of the OPC / California Academy of Sciences agreement (December 2026): dead, displaced and unusual marine life reported on iNaturalist, next to daily sea surface temperature, marine heatwaves, chlorophyll, upwelling, rain, toxic algae samples and beach bacteria tests. By region or local area, in English and Spanish. Every number on the first page is a button that opens the evidence behind it.
 
 Contact: Diego Ellis Soto, dellisso@ucsc.edu
 
@@ -67,11 +67,12 @@ On a server with approved seed data, a restart brings back the data that were in
 | `history_chl.rds` | Usual chlorophyll of each 4 km cell and week, and every week of 2012–2025 by place | `scripts/build_history.R chl` (about 15 min, once) |
 | `chl.rds` | Weekly chlorophyll maps since June 2026 | `scripts/refresh.R chl` |
 | `upwelling.rds` | CUTI and BEUTI by day and degree of latitude since 1988 | `scripts/refresh.R upwell` |
+| `rain.rds` | Monthly rain in the 15 counties on the ocean since 1950, and NOAA's RONI index for the El Niño and La Niña periods | `scripts/refresh.R rain` |
 | `ranges.rds` | Usual range of each unusual species (squares with records, 25th, 50th and 75th percentile of latitude), from OBIS and GBIF | `scripts/build_history.R ranges` (about 5 min for 500 species). After that, `scripts/refresh.R inat` looks up new species, 60 at a time |
 | `range_edges.rds` | Northern edge of the IUCN range map of 3,823 marine species, on the open coast. Only this latitude, never the maps. Saved under the name that IUCN uses and the current one | `scripts/build_range_edges.R` (about 5 min, once; needs the packages arrow, dplyr and h3jsr) |
 | `status.rds` | Time and result of the last update of each source. The page shows it when a source is down | written by every update |
 
-The running app starts `scripts/refresh.R` in the background for each source that is out of date (after 6 hours, or 24 hours for chlorophyll and upwelling), at most once an hour. While earlier months of sightings are still missing, it brings in three more every hour that the page is open, and the tab "More and less common" says so for the periods that are not ready. iNaturalist asks for fewer than 60 calls a minute and 10,000 a day (see `inat_gap` and `seen_months` in `R/config.R`). If one source is down, the others are still updated, its last good data stay on the page with their date, and the page says that the update failed. The log is `refresh.log`. Set `NO_REFRESH=1` to turn this off.
+The running app starts `scripts/refresh.R` in the background for each source that is out of date (after 6 hours, or 24 hours for chlorophyll, upwelling and rain), at most once an hour. While earlier months of sightings are still missing, it brings in three more every hour that the page is open, and the tab "More and less common" says so for the periods that are not ready. iNaturalist asks for fewer than 60 calls a minute and 10,000 a day (see `inat_gap` and `seen_months` in `R/config.R`). If one source is down, the others are still updated, its last good data stay on the page with their date, and the page says that the update failed. The log is `refresh.log`. Set `NO_REFRESH=1` to turn this off.
 
 ## What works, and what still waits for access
 
@@ -80,6 +81,7 @@ The running app starts `scripts/refresh.R` in the background for each source tha
 | Marine heatwaves: NOAA Coral Reef Watch, Marine Heatwave Watch 1.0.1 | Works, no login. Category and days so far are NOAA's. Start, peak, degree-days and the share of the coast are worked out here |
 | Chlorophyll: NOAA CoastWatch, VIIRS weekly composites | Works, no login. Suomi NPP (science quality) ended on 2 Nov 2026. Since then NOAA-20, which NOAA calls experimental |
 | Upwelling: CUTI and BEUTI, Jacox and others 2018 | Works, no login. Two to three weeks behind. NOAA's ERDDAP is the fallback |
+| Rain: NOAA nClimDiv by county, from Climate at a Glance | Works, no login. Finished months only, around the 10th of the next one. NOAA's early daily files were about a fifth too low in December 2026, so they are not used |
 | Usual ranges: OBIS, GBIF, WoRMS | Works, no login |
 | NASA Ocean Color | **Not connected.** Its files need a personal NASA Earthdata login. It could take the place of the experimental NOAA-20 weeks |
 | IUCN range maps | Works, no login: read once from the public copy of the Boettiger Lab at UC Berkeley. IUCN allows non-commercial use with a citation, but not passing its maps on, so the app keeps only the northern edge of each |
@@ -90,11 +92,12 @@ The running app starts `scripts/refresh.R` in the background for each source tha
 
 | Click on | Opens |
 |---|---|
-| Coastal water vs normal | Ocean: temperature of the chosen place, newest day marked |
-| Marine heatwave | Ocean: share of the coast, one spot event by event |
-| Chlorophyll | Ocean: weekly chlorophyll with temperature and heatwaves below it |
-| Nitrate rising from the deep | Ocean: rising water and nitrate |
-| Niño 3.4 | Ocean: Pacific index and earlier El Niño events |
+| Coastal water vs normal | Ocean and rain: temperature of the chosen place, newest day marked. Below it, every month since 1985 |
+| Marine heatwave | Ocean and rain: share of the coast, one spot event by event |
+| Chlorophyll | Ocean and rain: weekly chlorophyll with temperature and heatwaves below it |
+| Nitrate rising from the deep | Ocean and rain: rising water and nitrate |
+| Rain on the coast | Ocean and rain: every month since 1950 |
+| Niño 3.4 | Ocean and rain: Pacific index and earlier El Niño events |
 | Dead animals recorded | Deaths: map and ranked list of clusters |
 | Species found dead unusually often | Deaths: only those species, observed and expected |
 | Piers with algal toxin | Water quality: highest result, station, date and source |
@@ -114,10 +117,11 @@ The running app starts `scripts/refresh.R` in the background for each source tha
 - `R/heat.R`: marine heatwaves. NOAA's files, the rule for an event, peak and degree-days, always for one cell at a time.
 - `R/chlorophyll.R`: weekly chlorophyll from two satellites against 2012–2025, cell by cell on a log scale. Clouds are gaps.
 - `R/upwelling.R`: CUTI and BEUTI, and which bands of latitude belong to each place.
+- `R/rain.R`: monthly rain by county, which counties belong to each place, and the El Niño and La Niña periods.
 - `R/ranges.R`: the usual range of a species from OBIS and GBIF, whether it is known from farther south, and how far a sighting lies beyond its IUCN range map.
 - `R/context.R`: the sea at one place on a day and in the 7 and 30 days before it. Never later.
 - `R/nav.R`, `www/nav.js`: links from a summary to its evidence, and the way back.
-- `R/server_ocean.R`, `R/server_details.R`: the tab Ocean, and the details of clusters, sightings, species and kinds. Both are parts of `server()` in `app.R`.
+- `R/server_ocean.R`, `R/server_details.R`: the tab Ocean and rain, and the details of clusters, sightings, species and kinds. Both are parts of `server()` in `app.R`.
 - `R/water.R`: beach tests (State Water Board, Santa Cruz County), pier samples (CalHABMAP) and the C-HARM bloom model. The state limits are at the top.
 - `R/map.R`, `www/map.js`: map backgrounds, the smoothed sea colours cut at the shoreline, the symbols, and the player that runs through the days (start day, end day, speed). It also tells a chart or map its size when its tab is opened again.
 - `R/i18n.R`, `www/methods_*.md`: all text, both languages.

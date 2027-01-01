@@ -64,7 +64,7 @@ TXT <- list(
   tab_dead     = c("Deaths", "Mortalidad"),
   tab_range    = c("Range shifts", "Cambios de distribución"),
   tab_change   = c("More and less common", "Más y menos comunes"),
-  tab_ocean    = c("Ocean", "Océano"),
+  tab_ocean    = c("Ocean and rain", "Océano y lluvia"),
   tab_water    = c("Water quality", "Calidad del agua"),
   tab_about    = c("Methods", "Métodos"),
 
@@ -581,6 +581,8 @@ TXT <- list(
 
   # ---- Ocean: sources and dates
   jp_water     = c("Water temperature", "Temperatura del agua"),
+  jp_months    = c("Water since 1985", "Agua desde 1985"),
+  jp_rain      = c("Rain", "Lluvia"),
   jp_nino      = c("Tropical Pacific", "Pacífico tropical"),
   data_to      = c("Data to %s.", "Datos hasta el %s."),
   src_failed   = c("The last update failed (%s). This is the last good copy.", "La última actualización falló (%s). Esta es la última copia buena."),
@@ -592,6 +594,44 @@ TXT <- list(
   ni_line      = c("Week of %s: %s °C compared with normal.", "Semana del %s: %s °C frente a lo normal."),
   ni_part2     = c("Against earlier El Niño events", "Frente a otros eventos de El Niño"),
   ni_part2_sub = c("Monthly means of the same index, from January of the year each event began.", "Medias mensuales del mismo índice, desde enero del año en que empezó cada evento."),
+
+  # ---- Month by month over decades: water and rain
+  hs_title     = c("Coastal water, month by month since 1985", "Agua costera, mes a mes desde 1985"),
+  hs_sub       = c("Monthly average within 50 km of shore. NOAA's normal is from 1985–1990 and 1993.", "Promedio mensual a menos de 50 km de la costa. Lo normal de NOAA es de 1985–1990 y 1993."),
+  hs_every     = c("Every month", "Cada mes"),
+  hs_temp      = c("Difference from normal in °C. Red is warmer, blue is cooler.", "Diferencia con lo normal en °C. Rojo es más cálido, azul es más frío."),
+  hs_rain      = c("Difference from normal in mm. Green is wetter, brown is drier.", "Diferencia con lo normal en mm. Verde es más lluvioso, marrón es más seco."),
+  hs_same      = c("The same month in every year", "El mismo mes en cada año"),
+  hs_form      = c("Show as", "Mostrar como"),
+  hs_bars      = c("Bars", "Barras"),
+  hs_calendar  = c("Calendar", "Calendario"),
+  hs_years     = c("Years", "Años"),
+  hs_0         = c("All years", "Todos los años"),
+  hs_10        = c("Last 10 years", "Últimos 10 años"),
+  hs_3         = c("Last 3 years", "Últimos 3 años"),
+  hs_normal    = c("normal", "normal"),
+  hs_mean      = c("12-month average", "Promedio de 12 meses"),
+  hs_index     = c("by NOAA's RONI index", "según el índice RONI de NOAA"),
+  hs_all       = c("all %s", "los %s"),
+  hs_some      = c("%s of the %s", "%s de los %s"),
+  hs_warmer    = c("Warmer than the same month in %s earlier years.", "Más cálido que el mismo mes en %s años anteriores."),
+  hs_cooler    = c("Cooler than the same month in %s earlier years.", "Más frío que el mismo mes en %s años anteriores."),
+  hs_wetter    = c("Wetter than the same month in %s earlier years.", "Más lluvioso que el mismo mes en %s años anteriores."),
+  hs_drier     = c("Drier than the same month in %s earlier years.", "Más seco que el mismo mes en %s años anteriores."),
+
+  # ---- Rain
+  t_rain       = c("Rain on the coast", "Lluvia en la costa"),
+  t_rain_note  = c("of normal in %s: %s mm instead of %s mm.", "de lo normal en %s: %s mm en vez de %s mm."),
+  t_rain_dry   = c("in %s, normally %s mm.", "en %s, normalmente %s mm."),
+  rn_title     = c("Rain on the coast, month by month since 1950", "Lluvia en la costa, mes a mes desde 1950"),
+  rn_sub       = c("Rain over all the land of the counties on the ocean. Rivers and storm drains carry it to the sea, with mud and bacteria. Normal is the average of 1991–2020.",
+                   "Lluvia en todo el territorio de los condados junto al océano. Los ríos y los desagües pluviales la llevan al mar, con lodo y bacterias. Lo normal es el promedio de 1991–2020."),
+  rn_line      = c("%s, %s: %s mm (%s inches), %s of normal (%s mm).", "%s, %s: %s mm (%s pulgadas), el %s de lo normal (%s mm)."),
+  rn_line_dry  = c("%s, %s: %s mm (%s inches). Normal is %s mm.", "%s, %s: %s mm (%s pulgadas). Lo normal son %s mm."),
+  rn_all       = c("Average of the 15 counties on the ocean.", "Promedio de los 15 condados junto al océano."),
+  rn_some      = c("Average of these counties: %s.", "Promedio de estos condados: %s."),
+  rn_one       = c("Average of %s County.", "Promedio del condado de %s."),
+  rn_next      = c("NOAA adds each month around the 10th of the next one.", "NOAA agrega cada mes alrededor del día 10 del siguiente."),
 
   # ---- Marine heatwaves
   t_heat       = c("Marine heatwave", "Ola de calor marina"),
@@ -754,6 +794,13 @@ fmt_date <- function(d, lang = "en", year = FALSE) {
   d <- as.Date(d); m <- as.POSIXlt(d)$mon + 1
   s <- paste(as.POSIXlt(d)$mday, if (lang == "es") MONTHS_ES[m] else month.abb[m])
   if (year) paste(s, format(d, "%Y")) else s
+}
+# The two county names that are written differently in Spanish
+county_name <- function(x, lang) if (lang == "es") sub("Santa Barbara", "Santa Bárbara", sub("Los Angeles", "Los Ángeles", x)) else x
+MONTHS_LONG_ES <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+month_year <- function(d, lang = "en", long = TRUE) {
+  m <- as.POSIXlt(as.Date(d))$mon + 1; y <- format(as.Date(d), "%Y")
+  if (lang == "es") paste(if (long) paste(MONTHS_LONG_ES[m], "de") else MONTHS_ES[m], y) else paste((if (long) month.name else month.abb)[m], y)
 }
 signed <- function(x, digits = 1) ifelse(is.na(x), "–", sub("-", "\u2212", sprintf(paste0("%+.", digits, "f"), x), fixed = TRUE))
 
